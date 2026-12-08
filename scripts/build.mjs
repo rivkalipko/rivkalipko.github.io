@@ -1022,7 +1022,10 @@ function collectMedia() {
 }
 
 function copyStatic() {
-  fs.cpSync(path.join(ROOT, "src", "brushbolt"), path.join(OUTPUT, "brushbolt"), { recursive: true });
+  fs.cpSync(path.join(ROOT, "src", "foxfire"), path.join(OUTPUT, "foxfire"), { recursive: true });
+  // The game was called Brushbolt before it became Foxfire. Keep old links working.
+  ensureDir(path.join(OUTPUT, "brushbolt"));
+  fs.writeFileSync(path.join(OUTPUT, "brushbolt", "index.html"), '<!doctype html><meta charset="utf-8"><title>Foxfire</title><link rel="canonical" href="/foxfire/"><meta http-equiv="refresh" content="0; url=/foxfire/"><script>location.replace("/foxfire/"+location.search+location.hash)</script><a href="/foxfire/">Foxfire has moved here.</a>\n');
   ensureDir(path.join(OUTPUT, "assets"));
   fs.writeFileSync(path.join(OUTPUT, "assets", "styles.css"), minifyCss(fs.readFileSync(path.join(ROOT, "src", "static", "styles.css"), "utf8")));
   fs.copyFileSync(path.join(ROOT, "src", "static", "site.js"), path.join(OUTPUT, "assets", "site.js"));

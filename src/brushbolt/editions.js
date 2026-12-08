@@ -1,0 +1,13 @@
+// Each edition is a playable production design for the same motion course.
+export const editions = {
+ paper: {title:'Brushbolt', setting:'The folded forest', character:'Paper fox', material:'Cut paper', music:'Apple Cider Juiced!', intro:'Guide a paper fox through a forest of folds.', sky:'#f6cbae', far:'#9faec1', hill:'#4967a7', flank:'#29518a', plant:'#237665', leaf:'#478e70', sun:'#fff1ba', path:'#eedbad', seam:'#b69979', deck:'#527dad', dark:'#233749', hazard:'#d75439', gate:'#206669', skin:'#ee572e', tip:'#fff0cd', ink:'#263831', css:'#ac3825'},
+ tide: {title:'Bell Tide', setting:'The midnight reef', character:'Moon jelly', material:'Sea glass', music:'Pelagic Drift', intro:'Drift through lantern jellies and a garden of glass coral.', sky:'#193c66', far:'#385891', hill:'#28547f', flank:'#193e5e', plant:'#59b0c3', leaf:'#ab89d3', sun:'#66c7ce', path:'#397088', seam:'#77a2a6', deck:'#625687', dark:'#243855', hazard:'#ffac77', gate:'#60c3b9', skin:'#c29deb', tip:'#a9fff0', ink:'#473d73', css:'#364087'},
+ kiln: {title:'Kiln Dance', setting:'The potters’ canyon', character:'Clay golem', material:'Fired clay', music:'Wheel & Water', intro:'Run a little clay golem past wheel-thrown towers and pottery arches.', sky:'#edbea0', far:'#c58b78', hill:'#ae6552', flank:'#974b3c', plant:'#df8860', leaf:'#368a83', sun:'#ffe2a1', path:'#e1b68c', seam:'#976e57', deck:'#559897', dark:'#603f39', hazard:'#b44e32', gate:'#347c7c', skin:'#bd603d', tip:'#9fc7ad', ink:'#4d3b36', css:'#8a422b'},
+ candy: {title:'Taffy Dash', setting:'The sugar works', character:'Gummy hare', material:'Spun sugar', music:'Sugar Skip', intro:'Bound through peppermint pinwheels and striped sugar stacks.', sky:'#facbd3', far:'#c2accf', hill:'#b29ad8', flank:'#8c7db7', plant:'#da5290', leaf:'#f9dfa2', sun:'#fff1bb', path:'#f3c4ae', seam:'#c98086', deck:'#62a8ae', dark:'#515178', hazard:'#cf487a', gate:'#518d97', skin:'#e99e40', tip:'#fff1bf', ink:'#795055', css:'#a33168'},
+ mobile: {title:'Counterform', setting:'The moving exhibition', character:'Balancing figure', material:'Brushed steel', music:'Counterweight', intro:'Slip between suspended mobiles and counterweights in a kinetic gallery.', sky:'#dddcd5', far:'#adb3ae', hill:'#94978d', flank:'#696d65', plant:'#282c2a', leaf:'#dc5032', sun:'#e75336', path:'#c8c7bd', seam:'#8e9089', deck:'#757f83', dark:'#303535', hazard:'#d84b2e', gate:'#4b5557', skin:'#202b2e', tip:'#e85035', ink:'#ede5c7', css:'#3b4340'}
+};
+export const defaultEdition='paper';
+export function editionKey(search=''){
+ const key=new URL('https://game.local/'+search).searchParams.get('edition');
+ return Object.hasOwn(editions,key)?key:defaultEdition;
+}

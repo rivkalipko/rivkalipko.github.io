@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg"><symbol id="leaf" viewBox="0 0 24 24"><path d="M4 18Q2 5 21 2q1 15-13 18l-4 3-1-2 3-3Z" fill="#edb942" stroke="#8f6526" stroke-width="1.3"/><path d="m5 19 13-13-9 14Z" fill="#a47429"/><path d="m8 16 8-8" stroke="#fff0b5" stroke-width="1.4"/></symbol>
+<symbol id="score" viewBox="0 0 24 24"><path d="M6 3h12l-1 8q-1 4-4 5v2l4 1v2H7v-2l4-1v-2q-3-1-4-5Z" fill="#f1c469"/><path d="M6 5H2q0 6 5 7m11-7h4q0 6-5 7" fill="none" stroke="#e8b659" stroke-width="2"/><path d="m8 4 2 8 1-8Z" fill="#fff1b8"/></symbol>
+<symbol id="distance" viewBox="0 0 24 24"><path d="M4 21 7 3" stroke="currentColor" stroke-width="2.5"/><path d="m7 3 7 2 7-1-2 8-6 1-7-3Z" fill="#79aaa0" stroke="currentColor" stroke-width="1.3"/><path d="m13 5-1 6 3-4Z" fill="#f5edcc"/></symbol>
+<symbol id="streak" viewBox="0 0 24 24"><path d="M12 1q3 6 1 9 4-2 5-6 6 8 1 15-6 7-13 1Q0 15 6 8q-1 5 3 5 3-5 3-12Z" fill="#dd7244" stroke="#924534" stroke-width="1.3"/><path d="M12 13q1 3 3 2 0 6-3 6-5 0-2-5Z" fill="#ffd377"/></symbol>
+<symbol id="wind" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2 9h11c6 0 6-7 2-7-2 0-3 1-3 3M5 13h14c4 0 4-5 1-5M2 17h8c5 0 5 6 1 5"/></g></symbol>
+<symbol id="perfect" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#e6b457" stroke="#8b672e" stroke-width="1.4"/><path d="m6 12 4 4 8-9" stroke="#433b25" stroke-width="2.7" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="level" viewBox="0 0 24 24"><path d="m3 14 9-8 9 8m-18 6 9-8 9 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></symbol>
+<symbol id="thread" viewBox="0 0 24 24"><path d="m12 2 9 10-9 10-9-10Z" fill="#9dbc8b" stroke="#3a7167" stroke-width="2"/><path d="m9 12 3 3 4-5" stroke="#2b514a" stroke-width="2" fill="none"/></symbol>
+<symbol id="jump" viewBox="0 0 24 24"><path d="m4 13 8-9 8 9-5-1v7H9v-7Z" fill="#e4aa4c" stroke="#715436" stroke-width="1.4"/><path d="M4 21h16" stroke="#715436" stroke-width="2"/></symbol>
+<symbol id="duck" viewBox="0 0 24 24"><path d="m4 11 8 9 8-9-5 1V5H9v7Z" fill="#72b6a5" stroke="#375950" stroke-width="1.4"/><path d="M4 3h16" stroke="#375950" stroke-width="2"/></symbol>
+<symbol id="left" viewBox="0 0 24 24"><path d="m2 12 10-8v5h10v6H12v5Z" fill="currentColor"/></symbol>
+<symbol id="right" viewBox="0 0 24 24"><path d="m22 12-10-8v5H2v6h10v5Z" fill="currentColor"/></symbol>
+<symbol id="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#e5ab38" stroke="#93652a" stroke-width="1.6"/><circle cx="12" cy="12" r="6" fill="none" stroke="#ffe4a0" stroke-width="1.3"/><path d="m10 15 1-6 3-1-1 6Z" fill="#a97d30"/></symbol></svg>

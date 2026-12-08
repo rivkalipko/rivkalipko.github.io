@@ -1022,6 +1022,7 @@ function collectMedia() {
 }
 
 function copyStatic() {
+  fs.cpSync(path.join(ROOT, "src", "brushbolt"), path.join(OUTPUT, "brushbolt"), { recursive: true });
   ensureDir(path.join(OUTPUT, "assets"));
   fs.writeFileSync(path.join(OUTPUT, "assets", "styles.css"), minifyCss(fs.readFileSync(path.join(ROOT, "src", "static", "styles.css"), "utf8")));
   fs.copyFileSync(path.join(ROOT, "src", "static", "site.js"), path.join(OUTPUT, "assets", "site.js"));

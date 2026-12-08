@@ -135,19 +135,25 @@ export class CameraTracker {
   // next repaint so it cannot delay the next camera capture.
   this.previewPoints=points;
   if(this.previewVisible&&!this.previewFrame&&performance.now()-(this.lastPreview||0)>=66)this.previewFrame=requestAnimationFrame(()=>{this.previewFrame=null;this.lastPreview=performance.now();if(this.active)this.draw(this.previewPoints);});
-  const now=performance.now(),metrics=poseMetrics(points);
-  this.inFrame=!!metrics;
-  if(!metrics){this.gesture.reset();this.callbacks.onHandProgress?.({progress:0,needsLowering:true});if(!this.motion.baseline){this.motion.calibrate(null,now);$('calibration-fill').style.width='0%';this.tag('FINDING YOU');this.message('Step back until your shoulders, hips and feet are visible.');}return;}
-  if(this.motion.baseline&&this.callbacks.onBodyPose){
-   const body=this.bodyMapper.update(points,world,this.motion.baseline,capturedAt,(this.video.videoWidth||640)/(this.video.videoHeight||480));
-   if(!body){this.inFrame=false;this.gesture.reset();this.callbacks.onHandProgress?.({progress:0,needsLowering:true});this.message('Keep your arms, knees and feet visible so your whole body can be tracked.');return;}
-   body.receivedAt=now;this.callbacks.onBodyPose(body);
+  const now=performance.now(),metrics=poseMetrics(points),calibrated=!!this.motion.baseline;
+  // Calibration and hand raises need a clear view of the whole body. Once
+  // calibrated, play continues through crouches and side-on turns: the mapper
+  // only needs the torso in view and places limbs the model cannot see.
+  const mapped=calibrated&&!!this.callbacks.onBodyPose;
+  const body=mapped?this.bodyMapper.update(points,world,this.motion.baseline,capturedAt,(this.video.videoWidth||640)/(this.video.videoHeight||480)):null;
+  this.inFrame=mapped?!!body:!!metrics;
+  if(!this.inFrame){
+   this.gesture.reset();this.callbacks.onHandProgress?.({progress:0,needsLowering:true});
+   if(!calibrated){this.motion.calibrate(null,now);$('calibration-fill').style.width='0%';this.tag('FINDING YOU');this.message('Step back until your shoulders, hips and feet are visible.');}
+   else if(points)this.message('Keep your shoulders, hips and feet in the frame so your body can be tracked.');
+   return;
   }
+  if(body){body.receivedAt=now;this.callbacks.onBodyPose(body);}
   this.lastValid=now;
   if(!this.motion.baseline){const progress=this.motion.calibrate(metrics,now);$('calibration-fill').style.width=`${progress*100}%`;this.tag('CALIBRATING');this.message(progress===0?'Stand upright and keep your whole body in view.':`Hold still… ${Math.max(1,Math.ceil((1-progress)*2.4))} seconds to find your center.`);if(progress<1)return;}
   if(!this.ready){this.ready=true;this.motion.filtered=null;this.gesture.reset();this.tag('TRACKING',true);this.message('Tracking your movements. Keep your whole body in view.');$('calibration-fill').style.width='0%';this.callbacks.onReady();}
   // Legacy movement labels are optional; body-controlled play consumes joints.
-  if(this.callbacks.onMove){const move=this.motion.update(metrics,now);if(move)this.callbacks.onMove(move);}
+  if(metrics&&this.callbacks.onMove){const move=this.motion.update(metrics,now);if(move)this.callbacks.onMove(move);}
   if(this.callbacks.canUseHandsFree?.()){
     const gesture=this.gesture.update(metrics,now);
     this.callbacks.onHandProgress?.(gesture);

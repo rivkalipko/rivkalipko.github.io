@@ -11,6 +11,9 @@ let mode='keyboard',countdownTimer=null,tracking=null,enabling=false,pendingCame
 let handsFreeAction=null,countdown=null,pageActive=true,lastObstacle='barrier',primaryAction=null;
 
 function setState(state){shell.dataset.state=state;}
+function trackRun(event,details={}){
+ window.gtag?.('event',event,{game_name:'foxfire',difficulty:game.difficulty,control_mode:mode,...details});
+}
 // Scores are kept per pace and input. Brushbolt-era bests carry over.
 function recordKey(difficulty,input){return ['foxfire-best',difficultyKey(difficulty),input].join('-');}
 function readBest(difficulty,input){
@@ -143,7 +146,12 @@ function beginCountdown(action,seed){
   const remaining=Math.ceil((countdown.deadline-performance.now())/1000);
   if(remaining<=0){
    const {action,seed}=countdown;clearInterval(countdownTimer);countdownTimer=null;countdown=null;
-   if(action==='resume')game.state='running';else{const difficulty=seed===undefined?undefined:resultRun?.difficulty;resultRun=null;game.start(seed,difficulty);}
+   if(action==='resume')game.state='running';
+   else{
+    const difficulty=seed===undefined?undefined:resultRun?.difficulty;
+    resultRun=null;game.start(seed,difficulty);
+    trackRun('game_start');
+   }
    enterRunning();return;
   }
   if(remaining===shown)return;shown=remaining;game.audio?.effect('count',{index:remaining});
@@ -200,6 +208,7 @@ function showEnd(kind){
  if(!resultRun){
   const previous=readBest(game.difficulty,mode),best=Math.max(previous,score);
   resultRun={previous,best,difficulty:game.difficulty,input:mode};
+  trackRun('post_score',{score,distance_m:metres,run_seconds:Math.round(game.elapsed)});
   try{if(score>previous)localStorage.setItem(recordKey(game.difficulty,mode),String(score));}catch{}
  }
  const {previous,best}=resultRun,record=previous>0&&score>previous;

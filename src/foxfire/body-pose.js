@@ -7,8 +7,14 @@ export const BODY_SEGMENTS=[
  [23,25,.13,'trousers'],[25,27,.10,'trousers'],[24,26,.13,'trousers'],[26,28,.10,'trousers'],
  [15,19,.09,'skin'],[16,20,.09,'skin'],[27,31,.10,'shoes'],[28,32,.10,'shoes']
 ];
-const essential=[11,12,13,14,15,16,23,24,25,26,27,28];
-const visible=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&(p.visibility??0)>=.35&&p.x>0&&p.x<1&&p.y>0&&p.y<1;
+const essential=[11,12,13,14,15,16,23,24,25,26,27,28],core=[11,12,23,24],legs=new Set([25,26,27,28]);
+const finite=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y);
+const inFrame=p=>p.x>0&&p.x<1&&p.y>0&&p.y<1;
+const visible=p=>finite(p)&&(p.visibility??0)>=.35&&inFrame(p);
+// The model still places limbs it cannot see: the far arm and knee when the
+// player turns side-on, or ankles behind the hands in a deep crouch. Only the
+// torso must be seen. Legs must stay in the frame; arms may reach out of it.
+const usable=(p,i)=>finite(p)&&(legs.has(i)?inFrame(p):p.x>-.25&&p.x<1.25&&p.y>-.25&&p.y<1.25);
 
 // Screen coordinates provide body translation; relative 3D landmarks provide
 // limb depth. There are no lane thresholds, gesture triggers or jump animations.
@@ -16,7 +22,7 @@ export class BodyPoseMapper{
  constructor(){this.reset();}
  reset(){this.previous=null;this.lastAt=null;}
  update(points,world,baseline,now,aspect=4/3){
-  if(!baseline||!points||essential.some(i=>!visible(points[i]))){this.reset();return null;}
+  if(!baseline||!points||core.some(i=>!visible(points[i]))||essential.some(i=>!usable(points[i],i))){this.reset();return null;}
   const hipX=(points[23].x+points[24].x)/2,hipZ=((points[23].z||0)+(points[24].z||0))/2;
   const worldZ=world?.[23]&&world?.[24]?(world[23].z+world[24].z)/2:null;
   const scale=1.95/Math.max(.3,baseline.ankleY-baseline.shoulderY),localX=scale*aspect;
@@ -29,14 +35,18 @@ export class BodyPoseMapper{
   const shoulderTravel=hipTravel+lean;
   const lead=Math.abs(shoulderTravel)>Math.abs(hipTravel)?clamp(lean*laneScale*.5,-.46,.46):0;
   const x=clamp(hipTravel*laneScale+lead,-3.25,3.25);
-  const lift=Math.max(0,(baseline.ankleY-Math.max(points[27].y,points[28].y))*scale);
+  // A hidden ankle's estimate drifts upward in a crouch, which would read as a
+  // jump. Until the ankle is seen clearly again, that foot stays planted.
+  const hidden=new Set([27,28].filter(i=>(points[i].visibility??0)<.5));
+  const imageY=i=>hidden.has(i)?Math.max(points[i].y,baseline.ankleY):points[i].y;
+  const lift=Math.max(0,(baseline.ankleY-Math.max(imageY(27),imageY(28)))*scale);
   const joints={};
   for(const i of [...essential,0,7,8,19,20,31,32]){
-   if(!visible(points[i]))continue;
+   if(!essential.includes(i)&&(!visible(points[i])||hidden.has(i-4)))continue;
    // MediaPipe's negative Z points toward the webcam. The runner faces down
    // the track (-Z), so reaching toward the webcam must reach forward too.
    const p=points[i],depth=Number.isFinite(worldZ)&&Number.isFinite(world?.[i]?.z)?(world[i].z-worldZ)*1.3:((p.z||0)-hipZ)*localX;
-   joints[i]={x:x+(hipX-p.x)*localX,y:Math.max(.06,(baseline.ankleY-p.y)*scale+.10+lift),z:PLAYER_Z+clamp(depth,-.7,.7)};
+   joints[i]={x:x+(hipX-p.x)*localX,y:Math.max(.06,(baseline.ankleY-imageY(i))*scale+.10+lift),z:PLAYER_Z+clamp(depth,-.7,.7)};
   }
   for(const [end,parent,anchor] of [[19,15,13],[20,16,14],[31,27,25],[32,28,26]]){
    if(!joints[end]){

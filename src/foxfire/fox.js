@@ -297,8 +297,12 @@ export class Fox{
  update(pose,dt){
   const j=pose.joints,frame=clamp(dt,0,.05);
   this.root.position.copy(j[23]).lerp(j[24],.5);
-  this.shoulders.copy(j[11]).lerp(j[12],.5);this.rise.subVectors(this.shoulders,this.root.position);
-  const torsoLength=this.rise.length(),shoulderWidth=this.across.subVectors(j[11],j[12]).length();
+  // The fox always runs away from the viewer, the way the player faces the
+  // screen. Keyboard poses place joint 11 on the fox's right. A webcam sees the
+  // player's own left side (11, 7) on the fox's left, so tracked poses swap them.
+  const tracked=Number.isFinite(pose.timestamp),[right,left,rightEar,leftEar]=tracked?[12,11,8,7]:[11,12,7,8];
+  this.shoulders.copy(j[right]).lerp(j[left],.5);this.rise.subVectors(this.shoulders,this.root.position);
+  const torsoLength=this.rise.length(),shoulderWidth=this.across.subVectors(j[right],j[left]).length();
   this.rise.normalize();this.across.normalize();this.behind.crossVectors(this.across,this.rise);
   if(this.behind.lengthSq()>.001){
    this.behind.normalize();this.across.crossVectors(this.rise,this.behind).normalize();
@@ -315,14 +319,14 @@ export class Fox{
   this.tipLag+=(this.lag-this.tipLag)*(1-Math.exp(-frame*5.2));
   this.earFold+=((1-tall)*.6+lift*.14-this.earFold)*(1-Math.exp(-frame*12));
   this.head.quaternion.copy(this.root.quaternion);
-  if(Number.isFinite(pose.timestamp)&&j[0]&&j[7]&&j[8]){
-   const dx=j[7].x-j[8].x,dz=j[7].z-j[8].z;
+  if(tracked&&j[0]&&j[rightEar]&&j[leftEar]){
+   const dx=j[rightEar].x-j[leftEar].x,dz=j[rightEar].z-j[leftEar].z;
    if(Math.hypot(dx,dz)>.025){
     const yaw=Math.atan2(-dz,dx),torsoYaw=Math.atan2(this.behind.x,this.behind.z);
     this.head.rotateY(clamp(Math.atan2(Math.sin(yaw-torsoYaw),Math.cos(yaw-torsoYaw)),-1.05,1.05));
-    this.head.rotateZ(clamp(Math.atan2(j[7].y-j[8].y,Math.hypot(dx,dz))-.85*Math.asin(clamp(this.across.y,-1,1)),-.48,.48));
+    this.head.rotateZ(clamp(Math.atan2(j[rightEar].y-j[leftEar].y,Math.hypot(dx,dz))-.85*Math.asin(clamp(this.across.y,-1,1)),-.48,.48));
    }
-  }else if(!Number.isFinite(pose.timestamp))this.head.rotateY(.3+step*.045);
+  }else if(!tracked)this.head.rotateY(.3+step*.045);
   this.head.rotateX(.02+(1-tall)*.06);
   this.ears.forEach(ear=>{const s=ear.userData.side;ear.rotation.set(-.08+this.earFold-s*step*.05,0,-s*(.26+step*s*.03-this.lag*.4));});
   this.brush.position.set(.055,.03,.16).applyQuaternion(this.root.quaternion).add(this.root.position);

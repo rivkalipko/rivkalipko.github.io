@@ -1025,7 +1025,21 @@ function copyStatic() {
   fs.cpSync(path.join(ROOT, "src", "updraft"), path.join(OUTPUT, "updraft"), { recursive: true });
   const gameIndex = path.join(OUTPUT, "updraft", "index.html");
   const gameHtml = fs.readFileSync(gameIndex, "utf8");
-  fs.writeFileSync(gameIndex, gameHtml.replace("</head>", GA_HEAD + "\n</head>"));
+  // Keep the browser's cached module graph in sync when a release changes
+  // both the game UI and engine. Only refetch files whose contents changed.
+  const gameDir = path.dirname(gameIndex);
+  const versioned = name => {
+    const digest = createHash("sha256").update(fs.readFileSync(path.join(gameDir, name))).digest("hex").slice(0, 12);
+    return "./" + name + "?v=" + digest;
+  };
+  const imports = {};
+  for (const name of fs.readdirSync(gameDir).sort()) {
+    if (name.endsWith(".js")) imports["./" + name] = versioned(name);
+  }
+  const importMap = '<script type="importmap">' + JSON.stringify({ imports }) + '</script>';
+  fs.writeFileSync(gameIndex, gameHtml.replace("./style.css", versioned("style.css"))
+    .replace("./app.js", imports["./app.js"])
+    .replace("</head>", importMap + "\n" + GA_HEAD + "\n</head>"));
   // Keep previous game links working without counting another page view.
   for (const oldName of ["brushbolt", "foxfire"]) {
     ensureDir(path.join(OUTPUT, oldName));

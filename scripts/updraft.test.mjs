@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {dailyFlight, routeRandom, waveLayout, PLAYER_Z, HandRaiseGesture, DIFFICULTIES} from '../src/updraft/rules.js';
 import {isCrouching, bodyBoxes, obstacleBoxes, bodyHits, sweptBodyHits, BodyPoseMapper} from '../src/updraft/body-pose.js';
 import {runningPose} from '../src/updraft/character.js';
+import {beginSpill,spillPose,spillDuration} from '../src/updraft/spill.js';
+import {framing,views} from '../src/updraft/perspective.js';
 import {stridePose} from '../src/updraft/gait.js';
 
 test('daily route changes at UTC midnight and has a reachable line of letters at every pace', () => {
@@ -75,4 +77,50 @@ test('camera steps and reaching forward apply immediately and the animated gait 
  assert.deepEqual(pose,before);
  for(const key of Object.keys(pose.joints))assert.equal(animated.joints[key].x,pose.joints[key].x);
  assert.notEqual(animated.joints[27].z,pose.joints[27].z);
+});
+
+test('each chase lens keeps the outer lanes on-screen, and Trail clears the next hurdle',()=>{
+ for(const aspect of [16/9,4/3,1,390/844]){
+  let previous=Infinity;
+  for(const name of views){
+   const {y,setback,fov,pitch}=framing(name,aspect);
+   const tangent=Math.tan(fov*Math.PI/360);
+   const screenY=(ahead,height)=>.5+Math.tan(Math.atan2(y-height,setback+ahead)-pitch)*.5/tangent;
+   const depth=setback*Math.cos(pitch)+(y-2.1)*Math.sin(pitch);
+   assert.ok(3.85/(depth*aspect*tangent)<1, name+' clips outstretched arm');
+   assert.ok(screenY(0,0)<.9);
+   assert.ok(screenY(150,0)>.20);
+   const size=screenY(0,0)-screenY(0,2.36);
+   assert.ok(size<previous);
+   previous=size;
+   if(name!=='close')assert.ok(screenY(8,0)<screenY(0,2.36));
+  }
+  assert.deepEqual(framing('missing',aspect),framing('trail',aspect));
+ }
+});
+
+test('spills preserve the pose at impact and finish sitting within the course',()=>{
+ for(const kind of ['case','barrier','sign','bramble']){
+  for(const x of [-3.25,0,3.25]){
+   const pose=runningPose(x,.34,PLAYER_Z,1,false,.34);
+   const spill=beginSpill(kind,x,pose);
+   assert.equal(spill.trip,kind==='case'||kind==='barrier');
+   const start=spillPose(spill,0);
+   for(const [id,joint] of Object.entries(start.joints))assert.deepEqual(joint,pose.joints[id]);
+   const end=spillPose(spill,spillDuration);
+   assert.ok(end.joints[23].y<.25&&end.joints.head.y>1);
+   assert.equal(end.lift,0);
+   for(let frame=0;frame<=82;frame++){
+    const sample=spillPose(spill,frame/60);
+    for(const {x,y,z} of Object.values(sample.joints)){
+     assert.ok(Number.isFinite(x+y+z)&&Math.abs(x)<4.4&&y>=0);
+    }
+   }
+   // A subsequent camera sample must never disturb the animation.
+   pose.timestamp=0;
+   const tracked=beginSpill(kind,x,pose),hand={...pose.joints[16]};
+   pose.joints[16].x+=2;
+   assert.deepEqual(spillPose(tracked,0).joints[15],hand);
+  }
+ }
 });

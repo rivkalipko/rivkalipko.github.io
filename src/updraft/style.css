@@ -20,8 +20,8 @@ button:disabled{opacity:.4;cursor:default}
 .grade{position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(120% 90% at 50% 45%,transparent 55%,rgba(3,35,85,.16) 100%);transition:background-color .6s}
 .slowmo .grade{background-color:rgba(120,90,255,.10)}
 .impact{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(circle at 50% 70%,rgba(255,236,210,.9),rgba(255,120,70,.55) 45%,rgba(120,20,40,.3));opacity:0}
-.impact.hit{animation:impact .7s ease-out}
-@keyframes impact{0%{opacity:.85}100%{opacity:0}}
+.impact.hit{animation:impact .33s ease-out}
+@keyframes impact{0%{opacity:.47}100%{opacity:0}}
 
 /* Round glass buttons */
 .round{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:20px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:background .2s,transform .15s}

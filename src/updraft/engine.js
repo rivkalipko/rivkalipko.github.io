@@ -6,6 +6,9 @@ import {PowerupState,POWERUPS} from './powerups.js';
 import {stridePose,strideRate} from './gait.js';
 import {RunAudio} from './audio.js';
 import {RunEffects} from './effects.js';
+import {beginSpill,spillPose,spillCamera,spillDuration} from './spill.js';
+import {LostMail} from './lost-mail.js';
+import {framing,views} from './perspective.js';
 import {SkyWorld} from './world.js';
 import {CourierAvatar} from './courier.js';
 import {Letters,MAIL_COLOR,makeSignal,SIGNAL_COLORS,makeCharm,CHARM_COLORS} from './pickups.js';
@@ -37,14 +40,15 @@ export class Runner {
   this.seed=0;this.runPoints=0;this.perfectTrails=0;this.trailChain=0;this.bestTrailChain=0;this.tailwind=0;this.windBlend=0;this.progressTrail=null;
   this.onUpdate=onUpdate;this.onEnd=onEnd;this.canvas=canvas;this.state='idle';this.signals=0;this.signalChain=0;this.lane=0;this.x=0;this.jumpY=0;this.velocity=0;this.ducking=false;this.duckUntil=0;this.distance=0;this.coins=0;this.elapsed=0;this.entities=[];this.wave=0;this.audio=new RunAudio();this.stridePhase=0;this.wasAirborne=false;this.wasDucking=false;this.lastRunLevel=1;
   this.difficulty='normal';this.selectedDifficulty='normal';this.powers=new PowerupState();this.quality='auto';this.frameMs=16.7;this.nextShadow=0;this.event='';this.eventUntil=0;this.courseEnd=30;
-  this.view='title';this.viewBlend=0;this.shake=0;this.time=0;this.cameraX=0;this.roll=0;this.runId=0;this.focusBlend=0;this.bufferSize=new THREE.Vector2();
+  this.lens='trail';this.view='title';this.viewBlend=0;this.shake=0;this.time=0;this.cameraX=0;this.roll=0;this.runId=0;this.focusBlend=0;this.bufferSize=new THREE.Vector2();
   this.scene=new THREE.Scene();
-  this.camera=new THREE.PerspectiveCamera(56,1,.1,600);this.baseFov=56;
+  this.camera=new THREE.PerspectiveCamera(56,1,.1,600);
   this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});this.pixelRatio=Math.min(window.devicePixelRatio,1.5);this.renderer.setPixelRatio(this.pixelRatio);this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.shadowMap.autoUpdate=false;
   this.hemi=new THREE.HemisphereLight(0xffffff,0x444444,1);this.scene.add(this.hemi);
   const sun=this.sun=new THREE.DirectionalLight(0xffffff,2);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);this.scene.add(sun);
   this.scenery=new SkyWorld(this);
   this.letters=new Letters(this.scene);
+  this.lostMail=new LostMail(this.scene,this.letters);
   this.effects=new RunEffects(this.scene);
   this.buildRunner();this.finishDistance=Infinity;
   this.controlMode='keyboard';this.bodyAvatar=new CourierAvatar(this.scene);this.bodyPose=null;this.posePredictor=new PosePredictor();this.bodyBounds=[];
@@ -140,18 +144,34 @@ export class Runner {
   this.keyboardAvatar.group.visible=mode!=='camera';
   this.bodyAvatar.group.visible=mode==='camera'&&!!this.bodyPose;
  }
- setView(view){this.view=view;}
+ setView(view){
+  this.view=view;
+ }
 
+ prepareReplay(){
+  // The result screen can return if the player cancels the countdown.
+  // Keep the score, seed and records, but clear the spent course and rig.
+  this.clearSpill();
+  for(const e of this.entities)this.removeEntity(e);
+  this.entities=[];
+  const pose=this.controlMode==='camera'?this.bodyPose:null;
+  this.x=pose?.x??0;this.jumpY=pose?.lift??0;this.duckUntil=0;this.ducking=false;
+  this.lastCameraX=null;this.cameraX=0;this.roll=0;this.poseDirty=true;
+  this.bodyAvatar.resetMotion();this.keyboardAvatar.resetMotion();
+  this.effects.reset();this.scenery.resetTrail();this.tailwind=0;this.windBlend=0;
+ }
  toTitle(){
+  this.clearSpill();
   this.runId++;for(const e of this.entities)this.removeEntity(e);this.entities=[];
   this.state='idle';this.view='title';this.x=0;this.lane=0;this.jumpY=0;this.velocity=0;this.ducking=false;this.duckUntil=0;
   this.powers.reset();this.tailwind=0;this.windBlend=0;this.effects.reset();this.finishDistance=Infinity;this.scenery.resetTrail();
  }
- setBodyPose(pose){this.posePredictor.push(pose);this.bodyPose=pose;this.poseDirty=true;if(this.controlMode==='camera'){this.x=pose.x;this.jumpY=pose.lift;}}
+ setBodyPose(pose){this.posePredictor.push(pose);this.bodyPose=pose;this.poseDirty=true;if(!this.spill&&this.controlMode==='camera'){this.x=pose.x;this.jumpY=pose.lift;}}
  refreshBody(dt=0){if(!this.bodyPose)return;this.bodyBounds=this.bodyAvatar.update(stridePose(this.bodyPose,this.stridePhase),this.bodyPose,dt);this.bodyAvatar.group.visible=true;}
  setHitboxes(visible){this.bodyAvatar.hitboxes.visible=visible;this.keyboardAvatar.hitboxes.visible=visible;}
  removeEntity(e){this.powers.forget(e);this.scene.remove(e.mesh);e.mesh.traverse(o=>{if(o.geometry&&!o.geometry.userData.shared)o.geometry.dispose();});}
  start(seed=Math.floor(Math.random()*4294967296),difficulty=this.selectedDifficulty,day=null){
+  this.clearSpill();
   this.day=day;this.finishDistance=day?DAILY_LENGTH:Infinity;
   this.runId++;this.bodyAvatar.resetMotion();this.keyboardAvatar.resetMotion();this.audio.reset();this.effects.reset();this.stridePhase=0;this.wasAirborne=false;this.wasDucking=false;this.lastRunLevel=1;this.difficulty=difficultyKey(difficulty);this.powers.reset();this.event='';this.eventUntil=0;for(const e of this.entities)this.removeEntity(e);this.entities=[];this.distance=0;this.coins=0;this.elapsed=0;this.lane=0;this.x=0;this.jumpY=0;this.velocity=0;this.ducking=false;this.duckUntil=0;this.wave=0;this.previousBounds=null;this.lastRenderedX=null;this.lastCameraX=null;this.cameraX=0;this.roll=0;this.signals=0;this.signalChain=0;
   this.seed=seed>>>0;this.courseRandom=routeRandom(this.seed);this.exitLane=0;this.previousPhrase=-1;
@@ -165,13 +185,17 @@ export class Runner {
  jump(){if(this.state!=='running'||this.jumpY>.05||this.ducking)return false;this.velocity=8.8;this.duckUntil=0;return true;}
  duck(held=false){if(this.state!=='running')return;this.ducking=held;if(!held)this.duckUntil=this.elapsed+1;}
 
- resize(){const {clientWidth:w,clientHeight:h}=this.canvas.parentElement;if(!w||!h)return;this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.scenery.fitBackdrop();
-  // Keep both outside lanes and outstretched hands inside a portrait viewport.
-  const portrait=Math.min(1,Math.max(0,(1.15-this.camera.aspect)/.6)),halfWidth=3.85-portrait*.4;
-  // Phones get a wider lens so the camera can stay close behind the runner.
-  this.baseFov=53+portrait*13;
-  this.chaseZ=PLAYER_Z+Math.max(7.1,halfWidth/(Math.tan(this.baseFov*Math.PI/360)*this.camera.aspect));
-  this.camera.updateProjectionMatrix();setGlowScale(this.renderer.getDrawingBufferSize(this.bufferSize).y,this.camera.fov);}
+ setLens(name){
+  this.lens=views.includes(name)?name:'trail';
+  this.framing=framing(this.lens,this.camera.aspect);
+ }
+ resize(){
+  const {clientWidth:w,clientHeight:h}=this.canvas.parentElement;
+  if(!w||!h)return;
+  this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.scenery.fitBackdrop();
+  this.setLens(this.lens);
+  this.camera.updateProjectionMatrix();setGlowScale(this.renderer.getDrawingBufferSize(this.bufferSize).y,this.camera.fov);
+ }
  // Blend the launch shot into the chase camera, then add
  // lane follow, a little roll, FOV kick for speed and shake for impacts.
  updateCamera(dt,speed){
@@ -186,19 +210,22 @@ export class Runner {
   this.roll+=(-lateral/Math.max(dt,.001)*.004-this.roll)*(1-Math.exp(-dt*8));this.roll=Math.max(-.05,Math.min(.05,this.roll));
   // Landscape: a low three-quarter shot beside the courier. Portrait: pull back and
   // look down toward the runway.
-  const p=Math.min(1,Math.max(0,(1.15-this.camera.aspect)/.6));
+  const {y,setback,fov:base,pitch,portrait:p}=this.framing;
   const orbit=-.62+.16*Math.sin(t*.11)+p*(.46-.1*Math.sin(t*.11)),radius=4.7+p*5.2;
   const title={x:Math.sin(orbit)*radius,y:1.35+p*.65+.12*Math.sin(t*.23),z:PLAYER_Z+Math.cos(orbit)*radius,lx:.9-p*.5,ly:1.85-p*4.9,lz:PLAYER_Z-9+p*5.4,fov:48+p*12};
-  // A tall screen tilts down so the runway fills the frame.
-  const chase={x:this.cameraX,y:3.92,z:this.chaseZ,lx:this.cameraX*.7,ly:.75-p*1.9,lz:-16};
+  const chase={x:this.cameraX,y,z:PLAYER_Z+setback,lx:this.cameraX*.7,ly:y-28*Math.tan(pitch),lz:PLAYER_Z+setback-28};
   const lerp=(a,b)=>a+(b-a)*v;
   this.shake=Math.max(0,this.shake-dt*1.8);
-  const s=this.reducedMotion?0:this.shake*this.shake*.45,sx=(Math.random()-.5)*s,sy=(Math.random()-.5)*s;
+  const s=this.reducedMotion?0:this.shake*this.shake*.21,sx=(Math.random()-.5)*s,sy=(Math.random()-.5)*s;
   this.camera.position.set(lerp(title.x,chase.x)+sx,lerp(title.y,chase.y)+sy,lerp(title.z,chase.z));
   this.camera.lookAt(lerp(title.lx,chase.lx),lerp(title.ly,chase.ly),lerp(title.lz,chase.lz));
-  if(!this.reducedMotion)this.camera.rotateZ(this.roll*v);
+  if(!this.reducedMotion){
+   this.camera.rotateZ(this.roll*v);
+   if(this.spill)spillCamera(this.camera,this.spill,p);
+  }
   this.focusBlend+=((this.powers.remaining.focus>0?1:0)-this.focusBlend)*(1-Math.exp(-dt*4));
-  const fov=lerp(title.fov,this.baseFov+Math.min(6,Math.max(0,speed-20)*.25)+(this.reducedMotion?0:this.windBlend*6-this.focusBlend*3));
+  const kick=steady||this.reducedMotion?0:Math.min(4,Math.max(0,speed-20)*.18)+this.windBlend*3-this.focusBlend*2;
+  const fov=lerp(title.fov,base+kick);
   if(Math.abs(fov-this.camera.fov)>.01){this.camera.fov=fov;this.camera.updateProjectionMatrix();setGlowScale(this.renderer.getDrawingBufferSize(this.bufferSize).y,fov);}
  }
  deliver(){
@@ -210,12 +237,47 @@ export class Runner {
   const run=this.runId;
   setTimeout(()=>{if(this.runId===run&&this.state==='over')this.onEnd('delivered');},1000);
  }
+ clearSpill(){
+  this.spill=null;this.lostMail.clear();
+  this.shake=0;
+ }
  crash(kind){
-  this.state='over';this.audio.setRunning(false);this.audio.effect('crash');this.shake=1;this.onCrash?.();
-  this.effects.burst({x:this.x,y:1.1,z:PLAYER_Z},'#ff8a4c',30,1.5);this.effects.burst({x:this.x,y:1.1,z:PLAYER_Z},'#fff1d6',14,1);
-  const run=this.runId;
-  // A short beat of stillness lands the hit before the results appear.
-  setTimeout(()=>{if(this.runId===run&&this.state==='over')this.onEnd(kind);},650);
+  if(this.state!=='running')return;
+  this.state='over';
+  const avatar=this.controlMode==='camera'?this.bodyAvatar:this.keyboardAvatar;
+  const spill=this.spill=beginSpill(kind,this.x,avatar.lastPose);
+  spill.forward=new THREE.Vector3();
+  spill.pose=spillPose(spill,0);
+  this.audio.setRunning(false);this.audio.effect('crash');
+  this.shake=.72;this.onCrash?.();
+  // A late jump has a grace period. By the time it is judged, the hurdle
+  // can be between the runner and the camera. Clear spent objects from the shot.
+  for(const e of this.entities){
+   if(e.mesh.position.z>PLAYER_Z+.65)e.mesh.visible=false;
+  }
+  this.effects.burst({x:this.x,y:spill.trip?.42:1.72,z:PLAYER_Z},'#ffc453',24,1.38);
+  this.effects.burst({x:this.x,y:1.1,z:PLAYER_Z},'#fff1d6',12,1);
+  this.effects.tail.length=0;
+ }
+ updateSpill(avatar,dt,frameDuration){
+  const spill=this.spill,duration=this.reducedMotion?.44:spillDuration;
+  // Run in real time even if the motion tracker or software renderer is slow.
+  // Bound the jump on return from a hidden tab. The score is already frozen.
+  spill.at=Math.min(duration,spill.at+Math.min(.18,Math.max(0,frameDuration/1000)));
+  if(!this.reducedMotion)spill.pose=spillPose(spill,spill.at);
+  const pose=spill.pose;
+  avatar.wind=0;avatar.update(pose,pose,spill.finished?0:dt);
+  this.shadow.position.set(pose.x,.07,pose.z);
+  this.shadow.material.opacity=.64/(1+pose.lift*1.45);
+  if(spill.at>=.77&&!spill.landed){
+   spill.landed=true;
+   this.audio.effect('land',{pan:pose.x/4});
+   this.effects.puff({x:pose.x,y:0,z:pose.z},13,.94);
+  }
+  if(spill.at>=duration&&!spill.finished){
+   spill.finished=true;
+   this.onEnd(spill.kind);
+  }
  }
  frame(now){requestAnimationFrame(this.frame);const frameDuration=now-this.previous;const dt=Math.min(Math.max(frameDuration,0)/1000,.05);this.previous=now;
   if(document.hidden||(this.state==='idle'&&this.view==='title'&&this.time>0))return;
@@ -237,13 +299,14 @@ export class Runner {
    e.previousZ=e.mesh.position.z;
    if(running)e.mesh.position.z+=speed*dt*e.travelFactor;
   }
-  if(cameraBody&&(running||this.poseDirty)){this.refreshBody(running?dt:0);this.poseDirty=false;}
+  if(!this.spill&&cameraBody&&(running||this.poseDirty)){this.refreshBody(running?dt:0);this.poseDirty=false;}
   const avatar=cameraBody?this.bodyAvatar:this.keyboardAvatar;
   const height=Math.max(0,this.jumpY);
   this.shadow.position.set(this.x,.07,PLAYER_Z+.05);this.shadow.material.opacity=.64/(1+height*1.45);const scale=1+height*.22;this.shadow.scale.set(scale,scale,1);
   this.shadow.visible=avatar.group.visible;
   avatar.fire=Math.min(1,Math.min(1,this.powers.streak/20)*.7+this.windBlend*.6);avatar.wind=running||idle?speed:0;
-  if(!cameraBody){
+  if(this.spill)this.updateSpill(avatar,dt,frameDuration);
+  else if(!cameraBody){
    const pose=runningPose(this.x,this.jumpY,PLAYER_Z,this.stridePhase,duck,this.jumpY);
    this.keyboardAvatar.update(pose,pose,running||idle?dt:0);
   }
@@ -313,7 +376,7 @@ export class Runner {
      hit=judgeJump(e,this.elapsed,highEnough,touched?this.elapsed:undefined)===false;
     }
     if(e.kind!=='coin'&&e.kind!=='powerup'&&hit){
-    if(!this.powers.absorb(e)){this.crash(e.kind);break;}
+     if(!this.powers.absorb(e)){this.crash(e.kind);break;}
     if(this.event!=='Shield saved you'||this.elapsed>this.eventUntil){
      this.announce('Shield saved you','shield');this.audio.effect('shield');this.shake=.5;
      this.effects.burst({x:this.x,y:1,z:PLAYER_Z},CHARM_COLORS.shield,32,1.8);
@@ -329,8 +392,9 @@ export class Runner {
   this.letters.draw(this.entities,this.time);
   for(const e of this.entities)if(e.kind==='powerup'){e.mesh.rotation.y=this.time*1.6;e.mesh.position.y=1.3+Math.sin(this.time*3)*.12;}
   const moving=running||idle;
-  this.effects.update(moving||this.state==='over'?dt:0,this.x,this.jumpY,PLAYER_Z,this.powers,this.time,{speed:moving?speed:0,wind:this.windBlend,boost:this.tailwind>0,tip:avatar.group.visible&&moving?avatar.scarfTip():null,fire:avatar.fire});
+  this.effects.update(moving||this.state==='over'?dt:0,this.x,this.jumpY,PLAYER_Z,this.powers,this.time,{speed:moving?speed:0,wind:this.spill?0:this.windBlend,boost:!this.spill&&this.tailwind>0,tip:avatar.group.visible&&moving?avatar.scarfTip():null,fire:avatar.fire});
   this.updateCamera(dt,speed);
+  if(this.spill&&!this.reducedMotion)this.lostMail.show(this.spill,this.camera);
   if(frameDuration>0&&frameDuration<250)this.frameMs+=(frameDuration-this.frameMs)*.025;if(now-(this.qualityCheck||0)>1500){this.qualityCheck=now;this.updateQuality();}
   if(now>this.nextShadow){this.renderer.shadowMap.needsUpdate=true;this.nextShadow=now+(this.controlMode==='camera'?50:16);}
   this.renderer.render(this.scene,this.camera);

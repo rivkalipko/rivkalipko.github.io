@@ -35,7 +35,7 @@ export class Letters{
  draw(entities,time){
   let n=0;
   for(const e of entities){
-   if(e.kind!=='coin'||n>=this.capacity)continue;
+   if(e.kind!=='coin'||!e.mesh.visible||n>=this.capacity)continue;
    const p=e.mesh.position;
    if(p.z< -95||p.z>10)continue;
    const phase=p.z*.12+e.lane*1.7+time*2;

@@ -1,4 +1,5 @@
 import {isCrouching} from './body-pose.js';
+import {views} from './perspective.js';
 import {Runner} from './engine.js';
 import {runDifficulty,DIFFICULTIES,difficultyKey,dailyFlight,DAILY_LENGTH} from './rules.js';
 import {POWERUPS} from './powerups.js';
@@ -113,7 +114,7 @@ try{
   updateHud(g);
   const place=g.scenery.districtLabel;if(place!==lastPlace){if(lastPlace)bannerPlace(place);lastPlace=place;}
  },kind=>showEnd(kind));
- game.onCrash=()=>{const f=$('impact');f.classList.remove('hit');void f.offsetWidth;f.classList.add('hit');};
+ game.onCrash=()=>{$('pause-button').disabled=true;if(game.reducedMotion)return;const f=$('impact');f.classList.remove('hit');void f.offsetWidth;f.classList.add('hit');};
  game.reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname))window.updraft=game;
 }catch(e){
@@ -170,6 +171,7 @@ function beginCountdown(action,seed){
  if(!game||game.state==='countdown'||!pageActive||document.hidden)return;
  if(mode==='camera'&&!tracking?.canControl)return;
  countdown={action,seed,previous:game.state,deadline:performance.now()+3000};
+ if(game.state==='over')game.prepareReplay();
  game.state='countdown';game.setView('chase');
  setState('countdown');game.audio?.setRunning(false);armHandsFree(null);$('pause-button').disabled=true;status('Get ready');
  let shown=0;
@@ -358,6 +360,14 @@ $('recalibrate').onclick=()=>{pause('Hold still while your camera recalibrates.'
 let savedDifficulty='normal';try{savedDifficulty=difficultyKey(localStorage.getItem('foxfire-pace')??localStorage.getItem('metro-difficulty'));}catch{}
 showCoverBest(savedDifficulty);$('difficulty-select').value=savedDifficulty;game?.setDifficulty?.(savedDifficulty);$('difficulty-label').textContent=DIFFICULTIES[savedDifficulty].name.toUpperCase()+' · LEVEL 1';$('difficulty-description').textContent=DIFFICULTIES[savedDifficulty].description;
 $('difficulty-select').onchange=e=>{const key=difficultyKey(e.target.value);showCoverBest(key);game?.setDifficulty?.(key);try{localStorage.setItem('foxfire-pace',key);}catch{}$('difficulty-description').textContent=DIFFICULTIES[key].description;const active=game&&['running','paused','countdown'].includes(game.state);$('difficulty-note').textContent=active?'Applies to your next run. This run keeps its pace.':'Ready for your next run.';if(!active){lastLevel=-1;$('difficulty-label').textContent=DIFFICULTIES[key].name.toUpperCase()+' · LEVEL 1';}};
+function chooseLens(name,save){
+ const lens=views.includes(name)?name:'trail';
+ if($('view-select'))$('view-select').value=lens;
+ game?.setLens(lens);
+ if(save)try{localStorage.setItem('updraft-view',lens);}catch{}
+}
+$('view-select')?.addEventListener('change',e=>chooseLens(e.target.value,true));
+try{chooseLens(localStorage.getItem('updraft-view'),false);}catch{}
 $('graphics-quality').onchange=e=>{game?.setQuality(e.target.value);try{localStorage.setItem('foxfire-graphics',e.target.value);}catch{}};
 try{const q=localStorage.getItem('foxfire-graphics');if(['auto','fast','detail'].includes(q)){$('graphics-quality').value=q;game?.setQuality(q);}}catch{}
 $('show-hitboxes').onchange=e=>game?.setHitboxes(e.target.checked);
@@ -399,6 +409,11 @@ window.addEventListener('keydown',e=>{
  if(game?.state!=='running'){
   // Enter or Space on an open card (not already on a button) takes its main action.
   if((e.key==='Enter'||e.key===' ')&&!(e.target instanceof HTMLButtonElement)&&primaryAction&&!e.repeat){e.preventDefault();primaryAction();}
+  return;
+ }
+ if(e.key.toLowerCase()==='v'&&!e.repeat&&!e.metaKey&&!e.altKey&&!e.ctrlKey){
+  chooseLens(views[(views.indexOf(game.lens)+1)%views.length],true);
+  status('View changed to '+($('view-select')?.selectedOptions[0].text??game.lens));
   return;
  }
  if(GAME_KEYS.includes(e.key))e.preventDefault();

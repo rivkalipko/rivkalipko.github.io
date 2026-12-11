@@ -332,7 +332,7 @@ class ScarfTail{
   for(let i=0;i<this.n;i++){this.points[i].set(anchor.x+i*this.segment*.76,anchor.y,anchor.z+i*this.segment*.65);this.velocity[i].set(0,0,0);}
   this.ready=true;
  }
- step(anchor,dt,time,wind){
+ step(anchor,dt,time,wind,behind){
   if(!this.ready||this.points[0].distanceToSquared(anchor)>1.75)this.place(anchor);
   if(!dt){this.d.subVectors(anchor,this.points[0]);for(const point of this.points)point.add(this.d);}
   const h=Math.min(dt,1/30);
@@ -344,6 +344,16 @@ class ScarfTail{
    // each link from the collar out so the silk never stretches on a sidestep.
    for(let i=1;i<this.n;i++){
     const p=this.points[i],v=this.velocity[i],k=i/(this.n-1),wave=time*7.7+this.phase-k*6;
+    // When the courier tumbles, the train of silk follows the turning
+    // shoulders and falls to the ground instead of blowing through the face.
+    if(behind){
+     const d=i*this.segment,reach=d*(.88-.37*k);
+     this.goal.set(anchor.x+behind.x*reach+.07*k*Math.sin(wave),
+      Math.max(.05,anchor.y-d*(.42+.45*k)),anchor.z+behind.z*reach+.25*k);
+     p.lerp(this.goal,1-Math.exp(-dt*15));
+     v.set(0,0,0);
+     continue;
+    }
     this.goal.set(Math.sin(angle)+.1*Math.sin(wave),.14+.42*breeze-.58*(1-breeze)+.15*Math.sin(time*4)+Math.sin(wave)*.48+this.phase*.085,Math.cos(angle));
     this.goal.setLength(this.segment).add(this.points[i-1]);
     this.d.subVectors(this.goal,p);
@@ -465,8 +475,8 @@ export class Courier{
   }
  }
  // Runs after the courier's world matrices are current.
- updateScarf(dt,time,wind){
-  this.scarf.forEach((tail,i)=>tail.step(this.root.localToWorld(this.anchor.copy(this.anchors[i])),dt,time,wind));
+ updateScarf(dt,time,wind,fall){
+  this.scarf.forEach((tail,i)=>tail.step(this.root.localToWorld(this.anchor.copy(this.anchors[i])),dt,time,wind,fall?this.behind:null));
  }
 }
 
@@ -483,9 +493,10 @@ export class CourierAvatar{
  resetMotion(){this.courier.reset();}
  scarfTip(){return this.courier.scarf[0].points.at(-1);}
  update(pose,collisionPose=pose,dt=0){
+  this.lastPose=pose;
   this.courier.update(pose);this.time+=dt;
   this.group.updateMatrixWorld(true);
-  this.courier.updateScarf(dt,this.time,this.wind);
+  this.courier.updateScarf(dt,this.time,this.wind,pose.fall);
   const boxes=bodyBoxes(collisionPose);
   if(this.hitboxes.visible)boxes.forEach((b,i)=>{const m=this.outlines[i];m.position.copy(b.min).add(b.max).multiplyScalar(.5);m.scale.copy(b.max).sub(b.min);});
   return boxes;

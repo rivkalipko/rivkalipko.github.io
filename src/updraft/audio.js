@@ -130,7 +130,14 @@ export class RunAudio{
    case 'powerup':chord([69,76,81,88]);break;
    case 'shield':noise(.35,.21,3100);chord([81,76,69]);break;
    case 'train':noise(.65,.14,430);note(65,.6,.07,{end:42,attack:.08});break;
-   case 'crash':noise(.30,.25,1100);note(150,.40,.19,{end:30});break;
+   case 'crash':
+    noise(.21,.22,880);note(149,.31,.21,{end:38});
+    note(526,.46,.092,{end:131,type:'triangle',time:c.currentTime+.066});
+    for(const [i,m] of [86,81,78].entries()){
+     this.voice({noise:true,duration:.14,gain:.058,filter:2800,time:c.currentTime+.12+i*.085,pan:i*.56-.56});
+     note(hz(m),.21,.054,{time:c.currentTime+.18+i*.094,pan:i*.4-.4});
+    }
+    break;
    case 'count':note(index===1?660:440,.10,.10);break;
    case 'start':
     noise(.55,.1,950);

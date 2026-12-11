@@ -113,7 +113,11 @@ function obstacle(kind){
     b.put('box','#b97738',c,r,0,.153,.145,d+.09);
     b.put('disc','#ffda7c',c,r,d*.5+.053,.065,.022,.065,Math.PI/2);
    }
-   b.put('box','#e5a055',x,y+h/2+s*(h*.5-.04),0,w+.025,.08,d+.041);
+   // Stand the trim proud of the cedar. A full-width cap used to
+   // compete with the wood for the same pixels when viewed from above.
+   for(const edge of [-1,1]){
+    b.put('box','#e5a055',x,y+h/2+s*(h*.5-.033),edge*(d*.5+.01),w+.025,.08,.026);
+   }
   }
  };
  if(kind==='sign'){
@@ -154,7 +158,12 @@ function obstacle(kind){
   crate(0,.01,width,height,depth);
   paint.put('box',gold,0,.3,depth/2+.048,width*.69,.447,.045);
   paint.put('box',ink,0,.3,depth/2+.069,width*.67,.402,.02);
-  for(const x of [-.4,0,.4])for(const s of [-1,1])paint.put('box','#ffdf50',x+s*.08,.31,depth/2+.087,.26,.09,.024,0,0,-s*.75);
+  // Repeat the jump symbol on the lid so it stays readable from Wide.
+  paint.put('box',ink,0,height+.019,0,width*.66,.016,depth*.69);
+  for(const x of [-.4,0,.4])for(const s of [-1,1]){
+   paint.put('box','#ffdf50',x+s*.08,.31,depth/2+.087,.26,.09,.024,0,0,-s*.75);
+   paint.put('box','#ffdf50',x+s*.08,height+.036,0,.26,.09,.012,-Math.PI/2,0,-s*.75);
+  }
  }
  // Use the existing limestone grain for scuffs on the painted warning signs.
  markers??=new T.MeshBasicMaterial({vertexColors:true,map:stoneMap,toneMapped:false});

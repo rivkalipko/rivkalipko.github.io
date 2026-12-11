@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.js';
+import {Headlands} from './headlands.js';
 import {Builder,random,unlit} from './look.js';
 
 // Atlas regions in painted pixels. Independent crops keep the spires and vines
@@ -77,6 +78,7 @@ export class Archipelago{
   this.craft=fleet.map(spec=>relief(spec,materials,false));
   this.wisps=clouds.map(spec=>relief(spec,materials,false));
   this.rotor=windmill();
+  this.shore=new Headlands(scene,loader,this.rotor,this.wisps);
   this.props=[];
   const rng=random(5726);
   for(const side of [-1,1]){
@@ -119,26 +121,31 @@ export class Archipelago{
   const size=(land?.88:ship?.82:.83)+rng()*(land?.3:.47);
   group.scale.setScalar(size*(!land&&!ship&&port===3?1.35:1));
   prop.extent=base.geometry.parameters.width*group.scale.x/2;
-  prop.gap=land?1.6+rng()*7:ship?12+rng()*12:4+rng()*15;
-  prop.y=land?-.7-rng()*7+(port===1?1.7:0):ship?13.5+rng()*8:5.4+rng()*9;
+  prop.gap=land?17+rng()*12:ship?12+rng()*12:4+rng()*15;
+  prop.y=land?1.6-rng()*7+(port===1?1.7:0):ship?13.5+rng()*8:5.4+rng()*9;
  }
  update(travel,time,port,aspect,low){
+  this.shore.update(travel,time,aspect,low);
   for(const prop of this.props){
    const {group,side,z,kind,phase}=prop;
    const land=kind==='isle',ship=kind==='ship';
-   const rate=land?.65:ship?.18:.46;
+   const rate=land?.365:ship?.18:.46;
    const d=travel*rate-z,pass=Math.floor(d/190);
    const depth=d-pass*190-168;
    if(prop.depth===undefined||depth<prop.depth-90)this.positionNext(prop,pass,port);
    prop.depth=depth;
    group.visible=!!prop.paint.map.image&&depth>(low?-100:-123)&&depth<10;
    if(!group.visible)continue;
-   prop.paint.opacity=T.MathUtils.smoothstep(depth,low?-100:-123,-54);
+   prop.paint.opacity=T.MathUtils.smoothstep(depth,low?-100:-123,-58);
+   if(land)prop.paint.color.setRGB(.93,.954,1);
+   if(land)prop.paint.opacity*=1-T.MathUtils.smoothstep(depth,-15,-3);
    const sway=Math.sin(time*.55+phase);
    const space=T.MathUtils.clamp((aspect-.44)/.92,0,1);
    const gap=prop.gap*(.27+.73*space);
    const drift=sway*(land?.45:ship?4:1.3);
-   group.position.set(side*(5.5+prop.extent+gap+drift),prop.y+sway*(land?.23:.7),depth);
+   // Keep the distant layer outside the path of the near cliffs as it passes.
+   const separation=land?T.MathUtils.smoothstep(depth,-64,-23)*7:0;
+   group.position.set(side*(5.5+prop.extent+gap+drift+separation),prop.y+sway*(land?.23:.7),depth);
    group.rotation.y=land?-side*.07:0;
    group.rotation.z=land?0:sway*(ship?.055:.082);
    if(prop.rotor){

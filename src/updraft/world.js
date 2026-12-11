@@ -24,9 +24,11 @@ function texture(name){
 // in the tile's local space makes the brush marks travel with the slabs.
 function runway(){
  const b=new Builder();
- b.put('box','#784f46',0,-.31,0,8.88,.48,deckLength);
  for(let section=0;section<8;section++){
   const z=-10.5+section*3;
+  // Short sections keep the deck underside from spanning the camera's
+  // near plane and drawing across the runner at long view distances.
+  b.put('box','#784f46',0,-.31,z,8.88,.48,3);
   for(let lane=-1;lane<=1;lane++){
    const x=lane*2.55;
    const paint=['#e9e5e7','#e3e0df','#e9e6e2','#e9e1da'][(section+lane+1)%4];

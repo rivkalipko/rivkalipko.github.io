@@ -95,7 +95,13 @@
 <aside id="settings" class="settings" hidden aria-label="Settings">
  <div class="settings-top"><h2>Settings</h2><button class="round" id="settings-close" aria-label="Close settings"><svg class="pic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
  <div class="field"><label for="difficulty-select">Pace</label><select id="difficulty-select"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select><p id="difficulty-description"></p><small id="difficulty-note">Applies to your next run.</small></div>
- <div class="field"><label for="view-select">Camera view</label><select id="view-select" aria-describedby="view-tip"><option value="close">Close · larger courier</option><option value="trail" selected>Trail · balanced</option><option value="wide">Wide · more terrain</option></select><small id="view-tip">Press V during a run to switch views. Your choice is saved on this device.</small></div>
+ <div class="field camera-field">
+  <div class="camera-label"><label for="camera-distance">Camera distance</label><output for="camera-distance" id="distance-setting">50%</output><button id="reset-distance" type="button" aria-label="Reset camera distance">Reset</button></div>
+  <canvas id="distance-preview" width="640" height="360" aria-hidden="true"></canvas>
+  <input type="range" id="camera-distance" min="0" max="100" step="1" value="50" aria-describedby="view-tip">
+  <div class="range-ends" aria-hidden="true"><span>Very close</span><span>Very far</span></div>
+  <small id="view-tip">Press <kbd>V</kbd> during a run to cycle through five distances.</small>
+ </div>
  <div class="field"><label for="graphics-quality">Graphics</label><select id="graphics-quality"><option value="auto">Auto</option><option value="fast">Lowest latency</option><option value="detail">High detail</option></select></div>
  <div class="field"><label class="check"><input id="music-toggle" type="checkbox" checked> Music <span id="track-name"></span></label><label for="audio-volume">Volume</label><input id="audio-volume" type="range" min="0" max="100" value="45"><p id="audio-status"></p><p id="music-credit"><a href="https://www.newgrounds.com/audio/listen/1475739" target="_blank" rel="noopener">Apple Cider Juiced!</a> by Zane Little · <a href="https://opengameart.org/content/apple-cider-juiced" target="_blank" rel="noopener">CC0</a></p></div>
  <h3>How to play</h3>

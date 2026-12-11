@@ -1,5 +1,5 @@
 import {isCrouching} from './body-pose.js';
-import {views} from './perspective.js';
+import {cameraDistance,defaultDistance,nextDistance} from './perspective.js';
 import {Runner} from './engine.js';
 import {runDifficulty,DIFFICULTIES,difficultyKey,dailyFlight,DAILY_LENGTH} from './rules.js';
 import {POWERUPS} from './powerups.js';
@@ -152,7 +152,7 @@ function handPrompt(action){
 }
 function canUseHandsFree(){return !!($('settings').hidden&&handsFreeAction&&mode==='camera'&&tracking?.canControl&&game&&['idle','paused','over'].includes(game.state)&&pageActive&&!document.hidden);}
 function enterRunning(){
- $('settings').hidden=true;$('settings-button').setAttribute('aria-expanded','false');
+ setDrawer(false);
  setPreviewCompact(mode==='camera');
  game.audio?.setRunning(true);game.audio?.effect('start');game.setControlMode(mode);lastLevel=-1;
  $('difficulty-note').textContent=game.selectedDifficulty===game.difficulty?'Change the pace for your next run.':'Applies to your next run.';
@@ -297,7 +297,7 @@ function cameraReady(){
 }
 async function enableCamera(){
  if(enabling||!game||countdown)return;
- $('settings').hidden=true;$('settings-button').setAttribute('aria-expanded','false');
+ setDrawer(false);
  $('tracking-panel').hidden=false;setPreviewCompact(false);enabling=true;void game.audio?.unlock();
  pause();pendingCameraStart=true;armHandsFree(null);$('camera-button').disabled=true;
  if(game.state==='idle')game.setView('chase');
@@ -360,20 +360,30 @@ $('recalibrate').onclick=()=>{pause('Hold still while your camera recalibrates.'
 let savedDifficulty='normal';try{savedDifficulty=difficultyKey(localStorage.getItem('foxfire-pace')??localStorage.getItem('metro-difficulty'));}catch{}
 showCoverBest(savedDifficulty);$('difficulty-select').value=savedDifficulty;game?.setDifficulty?.(savedDifficulty);$('difficulty-label').textContent=DIFFICULTIES[savedDifficulty].name.toUpperCase()+' · LEVEL 1';$('difficulty-description').textContent=DIFFICULTIES[savedDifficulty].description;
 $('difficulty-select').onchange=e=>{const key=difficultyKey(e.target.value);showCoverBest(key);game?.setDifficulty?.(key);try{localStorage.setItem('foxfire-pace',key);}catch{}$('difficulty-description').textContent=DIFFICULTIES[key].description;const active=game&&['running','paused','countdown'].includes(game.state);$('difficulty-note').textContent=active?'Applies to your next run. This run keeps its pace.':'Ready for your next run.';if(!active){lastLevel=-1;$('difficulty-label').textContent=DIFFICULTIES[key].name.toUpperCase()+' · LEVEL 1';}};
-function chooseLens(name,save){
- const lens=views.includes(name)?name:'trail';
- if($('view-select'))$('view-select').value=lens;
- game?.setLens(lens);
- if(save)try{localStorage.setItem('updraft-view',lens);}catch{}
+const distanceInput=$('camera-distance');
+function chooseDistance(value,save=true){
+ const distance=cameraDistance(value);
+ distanceInput.value=distance;
+ $('distance-setting').value=distance+'%';
+ distanceInput.setAttribute('aria-valuetext',distance===0?'Very close':distance===100?'Very far':distance+'%');
+ game?.setLens(distance);
+ if(save)try{localStorage.setItem('updraft-view',String(distance));}catch{}
 }
-$('view-select')?.addEventListener('change',e=>chooseLens(e.target.value,true));
-try{chooseLens(localStorage.getItem('updraft-view'),false);}catch{}
+distanceInput.oninput=()=>chooseDistance(distanceInput.valueAsNumber);
+$('reset-distance').onclick=()=>chooseDistance(defaultDistance);
+let savedDistance;
+try{savedDistance=localStorage.getItem('updraft-view');}catch{}
+chooseDistance(savedDistance,false);
 $('graphics-quality').onchange=e=>{game?.setQuality(e.target.value);try{localStorage.setItem('foxfire-graphics',e.target.value);}catch{}};
 try{const q=localStorage.getItem('foxfire-graphics');if(['auto','fast','detail'].includes(q)){$('graphics-quality').value=q;game?.setQuality(q);}}catch{}
 $('show-hitboxes').onchange=e=>game?.setHitboxes(e.target.checked);
+function setDrawer(open){
+ $('settings').hidden=!open;$('settings-button').setAttribute('aria-expanded',String(open));
+ game?.setPreview(open?$('distance-preview'):null);
+}
 function toggleSettings(open){
  if(open){pause('Resume when you’re ready.');tracking?.gesture.reset();}
- $('settings').hidden=!open;$('settings-button').setAttribute('aria-expanded',String(open));
+ setDrawer(open);
  if(open)$('settings-close').focus?.();else $('settings-button').focus?.();
 }
 $('settings-button').onclick=()=>toggleSettings($('settings').hidden);
@@ -412,8 +422,8 @@ window.addEventListener('keydown',e=>{
   return;
  }
  if(e.key.toLowerCase()==='v'&&!e.repeat&&!e.metaKey&&!e.altKey&&!e.ctrlKey){
-  chooseLens(views[(views.indexOf(game.lens)+1)%views.length],true);
-  status('View changed to '+($('view-select')?.selectedOptions[0].text??game.lens));
+  chooseDistance(nextDistance(game.lens));
+  status('Camera distance '+distanceInput.getAttribute('aria-valuetext'));
   return;
  }
  if(GAME_KEYS.includes(e.key))e.preventDefault();

@@ -8,7 +8,7 @@ import {RunAudio} from './audio.js';
 import {RunEffects} from './effects.js';
 import {beginSpill,spillPose,spillCamera,spillDuration} from './spill.js';
 import {LostMail} from './lost-mail.js';
-import {framing,views} from './perspective.js';
+import {framing,defaultDistance,cameraDistance} from './perspective.js';
 import {SkyWorld} from './world.js';
 import {CourierAvatar} from './courier.js';
 import {Letters,MAIL_COLOR,makeSignal,SIGNAL_COLORS,makeCharm,CHARM_COLORS} from './pickups.js';
@@ -40,7 +40,7 @@ export class Runner {
   this.seed=0;this.runPoints=0;this.perfectTrails=0;this.trailChain=0;this.bestTrailChain=0;this.tailwind=0;this.windBlend=0;this.progressTrail=null;
   this.onUpdate=onUpdate;this.onEnd=onEnd;this.canvas=canvas;this.state='idle';this.signals=0;this.signalChain=0;this.lane=0;this.x=0;this.jumpY=0;this.velocity=0;this.ducking=false;this.duckUntil=0;this.distance=0;this.coins=0;this.elapsed=0;this.entities=[];this.wave=0;this.audio=new RunAudio();this.stridePhase=0;this.wasAirborne=false;this.wasDucking=false;this.lastRunLevel=1;
   this.difficulty='normal';this.selectedDifficulty='normal';this.powers=new PowerupState();this.quality='auto';this.frameMs=16.7;this.nextShadow=0;this.event='';this.eventUntil=0;this.courseEnd=30;
-  this.lens='trail';this.view='title';this.viewBlend=0;this.shake=0;this.time=0;this.cameraX=0;this.roll=0;this.runId=0;this.focusBlend=0;this.bufferSize=new THREE.Vector2();
+  this.lens=defaultDistance;this.view='title';this.viewBlend=0;this.shake=0;this.time=0;this.cameraX=0;this.roll=0;this.runId=0;this.focusBlend=0;this.bufferSize=new THREE.Vector2();
   this.scene=new THREE.Scene();
   this.camera=new THREE.PerspectiveCamera(56,1,.1,600);
   this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});this.pixelRatio=Math.min(window.devicePixelRatio,1.5);this.renderer.setPixelRatio(this.pixelRatio);this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.shadowMap.autoUpdate=false;
@@ -185,9 +185,25 @@ export class Runner {
  jump(){if(this.state!=='running'||this.jumpY>.05||this.ducking)return false;this.velocity=8.8;this.duckUntil=0;return true;}
  duck(held=false){if(this.state!=='running')return;this.ducking=held;if(!held)this.duckUntil=this.elapsed+1;}
 
- setLens(name){
-  this.lens=views.includes(name)?name:'trail';
+ setLens(value){
+  this.lens=cameraDistance(value);
+  this.previewDirty=true;
   this.framing=framing(this.lens,this.camera.aspect);
+ }
+ setPreview(canvas){
+  this.preview=canvas?.getContext('2d');
+  this.previewDirty=true;
+ }
+ // Copy the current game frame before WebGL releases its drawing buffer.
+ // No second renderer, video feed or additional render pass is needed.
+ drawPreview(){
+  const ctx=this.preview,src=this.canvas,dest=ctx.canvas;
+  const scale=Math.min(1,720/src.width,520/src.height);
+  const w=Math.round(src.width*scale),h=Math.round(src.height*scale);
+  if(dest.width!==w||dest.height!==h){dest.width=w;dest.height=h;}
+  ctx.drawImage(src,0,0,w,h);
+  this.previewDirty=false;
+  this.lastPreview=this.time;
  }
  resize(){
   const {clientWidth:w,clientHeight:h}=this.canvas.parentElement;
@@ -201,7 +217,7 @@ export class Runner {
  updateCamera(dt,speed){
   const target=this.view==='chase'?1:0;
   this.viewBlend+=(target-this.viewBlend)*(1-Math.exp(-dt*(target?2.4:1.2)));
-  const v=smooth(Math.min(1,Math.max(0,this.viewBlend))),t=this.time;
+  const v=this.preview?1:smooth(Math.min(1,Math.max(0,this.viewBlend))),t=this.time;
   // With body tracking the camera holds still, like a mirror, so the player's
   // own sideways steps read directly on screen and tracking jitter never rolls it.
   const steady=this.controlMode==='camera';
@@ -221,7 +237,7 @@ export class Runner {
   this.camera.lookAt(lerp(title.lx,chase.lx),lerp(title.ly,chase.ly),lerp(title.lz,chase.lz));
   if(!this.reducedMotion){
    this.camera.rotateZ(this.roll*v);
-   if(this.spill)spillCamera(this.camera,this.spill,p);
+   if(this.spill&&!this.preview)spillCamera(this.camera,this.spill,p);
   }
   this.focusBlend+=((this.powers.remaining.focus>0?1:0)-this.focusBlend)*(1-Math.exp(-dt*4));
   const kick=steady||this.reducedMotion?0:Math.min(4,Math.max(0,speed-20)*.18)+this.windBlend*3-this.focusBlend*2;
@@ -280,7 +296,7 @@ export class Runner {
   }
  }
  frame(now){requestAnimationFrame(this.frame);const frameDuration=now-this.previous;const dt=Math.min(Math.max(frameDuration,0)/1000,.05);this.previous=now;
-  if(document.hidden||(this.state==='idle'&&this.view==='title'&&this.time>0))return;
+  if(document.hidden||(this.state==='idle'&&this.view==='title'&&!this.preview&&this.time>0))return;
   this.time+=dt;
   const running=this.state==='running',idle=this.state==='idle',difficulty=runDifficulty(this.elapsed,this.difficulty);if(running){
    this.tailwind=Math.max(0,this.tailwind-dt);this.windBlend+=((this.tailwind>0?1:0)-this.windBlend)*(1-Math.exp(-dt*3));
@@ -398,5 +414,6 @@ export class Runner {
   if(frameDuration>0&&frameDuration<250)this.frameMs+=(frameDuration-this.frameMs)*.025;if(now-(this.qualityCheck||0)>1500){this.qualityCheck=now;this.updateQuality();}
   if(now>this.nextShadow){this.renderer.shadowMap.needsUpdate=true;this.nextShadow=now+(this.controlMode==='camera'?50:16);}
   this.renderer.render(this.scene,this.camera);
+  if(this.preview&&(this.previewDirty||this.time-this.lastPreview>=1/15))this.drawPreview();
  }
 }

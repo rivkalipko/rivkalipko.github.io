@@ -4,7 +4,7 @@ import {dailyFlight, routeRandom, waveLayout, PLAYER_Z, HandRaiseGesture, DIFFIC
 import {isCrouching, bodyBoxes, obstacleBoxes, bodyHits, sweptBodyHits, BodyPoseMapper} from '../src/updraft/body-pose.js';
 import {runningPose} from '../src/updraft/character.js';
 import {beginSpill,spillPose,spillDuration} from '../src/updraft/spill.js';
-import {framing,views} from '../src/updraft/perspective.js';
+import {framing,cameraDistance,nextDistance,defaultDistance} from '../src/updraft/perspective.js';
 import {stridePose} from '../src/updraft/gait.js';
 
 test('daily route changes at UTC midnight and has a reachable line of letters at every pace', () => {
@@ -79,23 +79,34 @@ test('camera steps and reaching forward apply immediately and the animated gait 
  assert.notEqual(animated.joints[27].z,pose.joints[27].z);
 });
 
-test('each chase lens keeps the outer lanes on-screen, and Trail clears the next hurdle',()=>{
- for(const aspect of [16/9,4/3,1,390/844]){
-  let previous=Infinity;
-  for(const name of views){
-   const {y,setback,fov,pitch}=framing(name,aspect);
+test('saved camera distances, legacy presets and the V shortcut share the same scale',()=>{
+ assert.deepEqual(['close','trail','wide'].map(cameraDistance),[25,50,75]);
+ for(const invalid of [null,'','  ','missing',undefined,NaN,Infinity]){
+  assert.equal(cameraDistance(invalid),defaultDistance);
+ }
+ assert.deepEqual(['0','13',42.5,'100',-1,101].map(cameraDistance),[0,13,43,100,0,100]);
+ assert.deepEqual([0,1,25,48,50,75,99,100].map(nextDistance),[25,25,50,50,75,100,100,0]);
+});
+
+test('each step pulls back smoothly, fits the side lanes and leaves room to jump',()=>{
+ for(const aspect of [2.15,16/9,4/3,1.2,1,.875,.75,390/844,9/22]){
+  const sizes=[];
+  for(let distance=0;distance<=100;distance++){
+   const {y,setback,fov,pitch}=framing(distance,aspect);
    const tangent=Math.tan(fov*Math.PI/360);
    const screenY=(ahead,height)=>.5+Math.tan(Math.atan2(y-height,setback+ahead)-pitch)*.5/tangent;
    const depth=setback*Math.cos(pitch)+(y-2.1)*Math.sin(pitch);
-   assert.ok(3.85/(depth*aspect*tangent)<1, name+' clips outstretched arm');
-   assert.ok(screenY(0,0)<.9);
-   assert.ok(screenY(150,0)>.20);
+   assert.ok(3.85/(depth*aspect*tangent)<1,'camera clips outstretched arm');
+   assert.ok(screenY(0,0)<.9&&screenY(0,4.04)>.05);
+   assert.ok(screenY(150,0)>.18);
+   if(!distance&&aspect>=16/9)assert.ok(screenY(10,.6)<screenY(0,2.75));
    const size=screenY(0,0)-screenY(0,2.36);
-   assert.ok(size<previous);
-   previous=size;
-   if(name!=='close')assert.ok(screenY(8,0)<screenY(0,2.36));
+   if(distance>0)assert.ok(size<sizes.at(-1)&&sizes.at(-1)-size<.012);
+   sizes.push(size);
+   if(distance>=defaultDistance)assert.ok(screenY(8,0)<screenY(0,2.36));
   }
-  assert.deepEqual(framing('missing',aspect),framing('trail',aspect));
+  if(aspect>=16/9)assert.ok(sizes[0]>sizes[25]*1.3);
+  assert.ok(sizes[100]<sizes[75]*.85);
  }
 });
 

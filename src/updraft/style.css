@@ -149,6 +149,17 @@ button:disabled{opacity:.4;cursor:default}
 .settings select option{background:#1d1a44}
 .settings p,.settings small,.settings dd{color:var(--dim);font-size:14px;margin:6px 0 0}
 .settings input[type=range]{width:100%;accent-color:var(--ember)}.settings input[type=checkbox]{accent-color:var(--ember);width:18px;height:18px}
+.camera-label,.range-ends{display:flex;align-items:center;gap:10px}
+.settings .camera-label label{margin:0}
+.camera-label output{font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
+#reset-distance{margin-left:auto;color:var(--dim);font-size:14px;font-weight:700;padding:6px 2px 6px 10px}
+#reset-distance:hover{color:var(--gold)}
+#distance-preview{display:block;width:100%;height:auto;max-height:min(28vh,232px);object-fit:contain;border-radius:13px;background:#051f46;border:1px solid var(--line);margin-top:5px}
+#camera-distance{display:block;cursor:pointer;height:36px;margin:5px 0 0;touch-action:pan-y;border-radius:8px;outline-offset:-2px}
+.range-ends{justify-content:space-between;font-size:14px;font-weight:800;margin-top:0}
+#view-tip{display:block}
+#view-tip kbd{display:inline-block;font:800 12px var(--ui);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+@media(pointer:coarse){#view-tip{display:none}}
 .charms{margin:0;display:grid;gap:10px}.charms div{display:grid;grid-template-columns:auto 1fr;gap:0 10px;align-items:center}
 .charms dt{display:flex;align-items:center;gap:10px;font-weight:800}.charms dd{grid-column:1/-1;margin:0 0 0 30px}
 .pic.shield{color:var(--jade)}.pic.magnet{color:var(--rose)}.pic.focus{color:var(--violet)}

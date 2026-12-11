@@ -1,17 +1,17 @@
 import * as THREE from './vendor/three.module.js';
-import {nextLanePosition,PLAYER_Z,runDifficulty,waveLayout,routeRandom,difficultyKey} from './rules.js';
-import {sweptBodyHits,PosePredictor,obstacleBoxes,HURDLE_HEIGHT} from './body-pose.js';
+import {nextLanePosition,PLAYER_Z,runDifficulty,waveLayout,routeRandom,difficultyKey,DAILY_LENGTH} from './rules.js';
+import {sweptBodyHits,PosePredictor,obstacleBoxes,HURDLE_HEIGHT,isCrouching} from './body-pose.js';
 import {runningPose} from './character.js';
 import {PowerupState,POWERUPS} from './powerups.js';
 import {stridePose,strideRate} from './gait.js';
 import {RunAudio} from './audio.js';
 import {RunEffects} from './effects.js';
-import {ForestWorld} from './world.js';
-import {FoxAvatar} from './fox.js';
-import {Wisps,WISP_COLOR,makeSignal,SIGNAL_COLORS,makeCharm,CHARM_COLORS} from './pickups.js';
+import {SkyWorld} from './world.js';
+import {CourierAvatar} from './courier.js';
+import {Letters,MAIL_COLOR,makeSignal,SIGNAL_COLORS,makeCharm,CHARM_COLORS} from './pickups.js';
 import {setGlowScale} from './look.js';
 const JUMP_GRACE_SECONDS = .22;
-const ATTRACT_SPEED = 7.5;
+
 const smooth=t=>t*t*(3-2*t);
 
 // Record actual clearance before contact and give a late jump the same window.
@@ -43,23 +43,12 @@ export class Runner {
   this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});this.pixelRatio=Math.min(window.devicePixelRatio,1.5);this.renderer.setPixelRatio(this.pixelRatio);this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.shadowMap.autoUpdate=false;
   this.hemi=new THREE.HemisphereLight(0xffffff,0x444444,1);this.scene.add(this.hemi);
   const sun=this.sun=new THREE.DirectionalLight(0xffffff,2);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);this.scene.add(sun);
-  this.scenery=new ForestWorld(this);
-  this.wisps=new Wisps(this.scene);
+  this.scenery=new SkyWorld(this);
+  this.letters=new Letters(this.scene);
   this.effects=new RunEffects(this.scene);
-  this.buildRunner();this.buildAttract();
-  this.controlMode='keyboard';this.bodyAvatar=new FoxAvatar(this.scene);this.bodyPose=null;this.posePredictor=new PosePredictor();this.bodyBounds=[];
+  this.buildRunner();this.finishDistance=Infinity;
+  this.controlMode='keyboard';this.bodyAvatar=new CourierAvatar(this.scene);this.bodyPose=null;this.posePredictor=new PosePredictor();this.bodyBounds=[];
   this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(canvas.parentElement);this.resize();this.previous=performance.now();this.frame=this.frame.bind(this);requestAnimationFrame(this.frame);
- }
- // The title screen shows the forest in motion: a few obstacles and wisps
- // stream past in the outer lanes while the fox trots down the middle.
- buildAttract(){
-  this.addObstacle('barrier',-1,-30);
-  for(let k=0;k<5;k++)this.addCoin(-1,-34.5+k*2.2,{height:Math.sin(Math.PI*k/4)*1.05});
-  this.addObstacle('sign',1,-62);
-  for(let k=0;k<5;k++)this.addCoin(1,-66+k*2.2,{height:-Math.sin(Math.PI*k/4)*.5});
-  this.addObstacle('bramble',-1,-98);this.addObstacle('case',1,-128);
-  for(let k=0;k<5;k++)this.addCoin(0,-112-k*2.6);
-  this.addSignal(-1,-140,'thread');
  }
  addPowerup(kind,lane,z){
   const g=new THREE.Group();g.position.set(lane*2.55,1.3,z);
@@ -86,7 +75,7 @@ export class Runner {
   this.scenery?.setQuality(economical?'fast':this.quality);
  }
  buildRunner(){
-  this.keyboardAvatar=new FoxAvatar(this.scene);this.keyboardAvatar.group.visible=true;
+  this.keyboardAvatar=new CourierAvatar(this.scene);this.keyboardAvatar.group.visible=true;
   const shadow=this.scenery.groundShadow();shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.07,PLAYER_Z);this.scene.add(shadow);this.shadow=shadow;
  }
  addObstacle(kind,lane,z){
@@ -97,7 +86,7 @@ export class Runner {
  }
  addCoin(lane,z,options={}){const g=new THREE.Object3D();g.position.set(lane*2.55,1.15+(options.height||0),z);const entity={mesh:g,lane,kind:'coin',depth:.2,travelFactor:1,height:options.height||0};this.entities.push(entity);return entity;}
  addSignal(lane,z,action){
-  const height=action==='duck'?1.05:action==='jump'?1.72:1.36;
+  const height=action==='duck'?.88:action==='jump'?2.02:1.36;
   const group=makeSignal(action);group.position.set(lane*2.55,height,z);
   this.scene.add(group);
   this.entities.push({kind:'signal',action,lane,height,mesh:group,depth:.25,travelFactor:1});
@@ -105,16 +94,20 @@ export class Runner {
  get score(){return Math.floor(this.distance)+this.runPoints;}
  spawnWave(){
   const start=this.courseEnd;
+  // Leave a clear approach to the chequered arch, including late jump grace.
+  const lastRow=this.finishDistance-28;
+  if(start>lastRow){this.courseEnd=Infinity;return;}
   // Course geometry depends only on seed, difficulty and distance. Slow motion
   // and frame timing cannot change the layout when the player retries a trail.
   const planningTime=start/((runDifficulty(0,this.difficulty).speed+runDifficulty(60,this.difficulty).speed)*.5);
   const layout=waveLayout(++this.wave,this.courseRandom,planningTime,this.difficulty,this.exitLane,this.previousPhrase);
   this.previousPhrase=layout.phrase;this.exitLane=layout.exitLane;
   const at=offset=>PLAYER_Z-(start+offset-this.distance);
-  for(const o of layout.obstacles)this.addObstacle(o.kind,o.lane,at(o.offset));
-  for(const signal of layout.signals)this.addSignal(signal.lane,at(signal.offset),signal.action);
+  for(const o of layout.obstacles)if(start+o.offset<=lastRow)this.addObstacle(o.kind,o.lane,at(o.offset));
+  for(const signal of layout.signals)if(start+signal.offset<=lastRow)this.addSignal(signal.lane,at(signal.offset),signal.action);
   const trails=layout.route.map((_,row)=>({collected:0,missed:false,id:(this.wave-1)*4+row}));
   for(const coin of layout.coins){
+   if(start+layout.route[coin.trail].offset>lastRow)continue;
    const e=this.addCoin(coin.lane,at(coin.offset),{height:coin.height});
    e.trail=trails[coin.trail];
   }
@@ -124,11 +117,11 @@ export class Runner {
   }
   this.courseEnd+=layout.length;
  }
- collectLeaf(e){
+ collectLetter(e){
   const multiplier=this.powers.collect(),wind=this.tailwind>0?2:1;
   this.coins++;this.runPoints+=10*multiplier*wind;
   this.audio.effect('coin',{index:this.powers.streak,pan:this.x/4});
-  this.effects.burst(e.mesh.position,WISP_COLOR,9,.8);
+  this.effects.burst(e.mesh.position,MAIL_COLOR,6,.75);
   if(!e.trail||e.trail.missed)return;
   e.trail.collected++;
   if(!this.progressTrail||this.progressTrail.id<=e.trail.id)this.progressTrail=e.trail;
@@ -136,9 +129,9 @@ export class Runner {
   this.perfectTrails++;this.trailChain++;this.bestTrailChain=Math.max(this.bestTrailChain,this.trailChain);
   const bonus=50*this.trailChain;this.runPoints+=bonus;
   if(this.trailChain%3===0){
-   this.tailwind=6;this.announce('Tailwind · double points','wind','×2');this.audio.effect('tailwind');
+   this.tailwind=6;this.announce('Tailwind','wind','×2');this.audio.effect('tailwind');
   }else{
-   this.announce('Perfect trail','perfect','+'+bonus);this.audio.effect('streak');
+   this.announce('Full delivery','perfect','+'+bonus);this.audio.effect('streak');
   }
  }
  setDifficulty(value){this.selectedDifficulty=difficultyKey(value);if(this.state==='idle'||this.state==='over')this.difficulty=this.selectedDifficulty;return this.selectedDifficulty;}
@@ -148,20 +141,22 @@ export class Runner {
   this.bodyAvatar.group.visible=mode==='camera'&&!!this.bodyPose;
  }
  setView(view){this.view=view;}
- // Back to the attract loop: clear the run and let the fox trot again.
+
  toTitle(){
   this.runId++;for(const e of this.entities)this.removeEntity(e);this.entities=[];
   this.state='idle';this.view='title';this.x=0;this.lane=0;this.jumpY=0;this.velocity=0;this.ducking=false;this.duckUntil=0;
-  this.powers.reset();this.tailwind=0;this.windBlend=0;this.effects.reset();this.buildAttract();this.scenery.returnToGates();
+  this.powers.reset();this.tailwind=0;this.windBlend=0;this.effects.reset();this.finishDistance=Infinity;this.scenery.resetTrail();
  }
  setBodyPose(pose){this.posePredictor.push(pose);this.bodyPose=pose;this.poseDirty=true;if(this.controlMode==='camera'){this.x=pose.x;this.jumpY=pose.lift;}}
  refreshBody(dt=0){if(!this.bodyPose)return;this.bodyBounds=this.bodyAvatar.update(stridePose(this.bodyPose,this.stridePhase),this.bodyPose,dt);this.bodyAvatar.group.visible=true;}
  setHitboxes(visible){this.bodyAvatar.hitboxes.visible=visible;this.keyboardAvatar.hitboxes.visible=visible;}
  removeEntity(e){this.powers.forget(e);this.scene.remove(e.mesh);e.mesh.traverse(o=>{if(o.geometry&&!o.geometry.userData.shared)o.geometry.dispose();});}
- start(seed=Math.floor(Math.random()*4294967296),difficulty=this.selectedDifficulty){this.runId++;this.bodyAvatar.resetMotion();this.keyboardAvatar.resetMotion();this.audio.reset();this.effects.reset();this.stridePhase=0;this.wasAirborne=false;this.wasDucking=false;this.lastRunLevel=1;this.difficulty=difficultyKey(difficulty);this.powers.reset();this.event='';this.eventUntil=0;for(const e of this.entities)this.removeEntity(e);this.entities=[];this.distance=0;this.coins=0;this.elapsed=0;this.lane=0;this.x=0;this.jumpY=0;this.velocity=0;this.ducking=false;this.duckUntil=0;this.wave=0;this.previousBounds=null;this.lastRenderedX=null;this.signals=0;this.signalChain=0;
+ start(seed=Math.floor(Math.random()*4294967296),difficulty=this.selectedDifficulty,day=null){
+  this.day=day;this.finishDistance=day?DAILY_LENGTH:Infinity;
+  this.runId++;this.bodyAvatar.resetMotion();this.keyboardAvatar.resetMotion();this.audio.reset();this.effects.reset();this.stridePhase=0;this.wasAirborne=false;this.wasDucking=false;this.lastRunLevel=1;this.difficulty=difficultyKey(difficulty);this.powers.reset();this.event='';this.eventUntil=0;for(const e of this.entities)this.removeEntity(e);this.entities=[];this.distance=0;this.coins=0;this.elapsed=0;this.lane=0;this.x=0;this.jumpY=0;this.velocity=0;this.ducking=false;this.duckUntil=0;this.wave=0;this.previousBounds=null;this.lastRenderedX=null;this.lastCameraX=null;this.cameraX=0;this.roll=0;this.signals=0;this.signalChain=0;
   this.seed=seed>>>0;this.courseRandom=routeRandom(this.seed);this.exitLane=0;this.previousPhrase=-1;
   this.runPoints=0;this.perfectTrails=0;this.trailChain=0;this.bestTrailChain=0;this.tailwind=0;this.windBlend=0;this.progressTrail=null;
-  this.scenery.resetTrail(this.seed);this.view='chase';
+  this.scenery.resetTrail();this.view='chase';
   this.courseEnd=runDifficulty(0,this.difficulty).speed*3.4;
   for(const distance of [8,12,16])this.addCoin(0,PLAYER_Z-distance);
   this.addSignal(0,PLAYER_Z-22,'thread');
@@ -170,14 +165,14 @@ export class Runner {
  jump(){if(this.state!=='running'||this.jumpY>.05||this.ducking)return false;this.velocity=8.8;this.duckUntil=0;return true;}
  duck(held=false){if(this.state!=='running')return;this.ducking=held;if(!held)this.duckUntil=this.elapsed+1;}
 
- resize(){const {clientWidth:w,clientHeight:h}=this.canvas.parentElement;if(!w||!h)return;this.renderer.setSize(w,h,false);this.camera.aspect=w/h;
+ resize(){const {clientWidth:w,clientHeight:h}=this.canvas.parentElement;if(!w||!h)return;this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.scenery.fitBackdrop();
   // Keep both outside lanes and outstretched hands inside a portrait viewport.
   const portrait=Math.min(1,Math.max(0,(1.15-this.camera.aspect)/.6)),halfWidth=3.85-portrait*.4;
-  // Phones get a wider lens so the camera can stay close behind the fox.
+  // Phones get a wider lens so the camera can stay close behind the runner.
   this.baseFov=56+portrait*12;
   this.chaseZ=PLAYER_Z+Math.max(7.4,halfWidth/(Math.tan(this.baseFov*Math.PI/360)*this.camera.aspect));
   this.camera.updateProjectionMatrix();setGlowScale(this.renderer.getDrawingBufferSize(this.bufferSize).y,this.camera.fov);}
- // Blend a slow hero shot behind the fox into the chase camera, then add
+ // Blend the launch shot into the chase camera, then add
  // lane follow, a little roll, FOV kick for speed and shake for impacts.
  updateCamera(dt,speed){
   const target=this.view==='chase'?1:0;
@@ -189,22 +184,31 @@ export class Runner {
   const follow=steady?0:this.x*.3;this.cameraX+=(follow-this.cameraX)*(1-Math.exp(-dt*6));
   const lateral=steady?0:this.x-(this.lastCameraX??this.x);this.lastCameraX=this.x;
   this.roll+=(-lateral/Math.max(dt,.001)*.004-this.roll)*(1-Math.exp(-dt*8));this.roll=Math.max(-.05,Math.min(.05,this.roll));
-  // Landscape: a low three-quarter shot beside the fox. Portrait: pull back and
-  // look down so the fox sits in the open sky above the title text.
+  // Landscape: a low three-quarter shot beside the courier. Portrait: pull back and
+  // look down toward the runway.
   const p=Math.min(1,Math.max(0,(1.15-this.camera.aspect)/.6));
   const orbit=-.62+.16*Math.sin(t*.11)+p*(.46-.1*Math.sin(t*.11)),radius=4.7+p*5.2;
   const title={x:Math.sin(orbit)*radius,y:1.35+p*.65+.12*Math.sin(t*.23),z:PLAYER_Z+Math.cos(orbit)*radius,lx:.9-p*.5,ly:1.85-p*4.9,lz:PLAYER_Z-9+p*5.4,fov:48+p*12};
-  // A tall screen tilts down so the trail, not the canopy, fills the frame.
+  // A tall screen tilts down so the runway fills the frame.
   const chase={x:this.cameraX,y:4.35,z:this.chaseZ,lx:this.cameraX*.7,ly:1.45-p*2.4,lz:-16};
   const lerp=(a,b)=>a+(b-a)*v;
   this.shake=Math.max(0,this.shake-dt*1.8);
   const s=this.reducedMotion?0:this.shake*this.shake*.45,sx=(Math.random()-.5)*s,sy=(Math.random()-.5)*s;
   this.camera.position.set(lerp(title.x,chase.x)+sx,lerp(title.y,chase.y)+sy,lerp(title.z,chase.z));
   this.camera.lookAt(lerp(title.lx,chase.lx),lerp(title.ly,chase.ly),lerp(title.lz,chase.lz));
-  this.camera.rotateZ(this.roll*v);
+  if(!this.reducedMotion)this.camera.rotateZ(this.roll*v);
   this.focusBlend+=((this.powers.remaining.focus>0?1:0)-this.focusBlend)*(1-Math.exp(-dt*4));
-  const fov=lerp(title.fov,this.baseFov+Math.min(6,Math.max(0,speed-20)*.25)+this.windBlend*6-this.focusBlend*3);
+  const fov=lerp(title.fov,this.baseFov+Math.min(6,Math.max(0,speed-20)*.25)+(this.reducedMotion?0:this.windBlend*6-this.focusBlend*3));
   if(Math.abs(fov-this.camera.fov)>.01){this.camera.fov=fov;this.camera.updateProjectionMatrix();setGlowScale(this.renderer.getDrawingBufferSize(this.bufferSize).y,fov);}
+ }
+ deliver(){
+  this.state='over';this.audio.setRunning(false);this.audio.effect('delivered');
+  for(const side of [-1,1]){
+   this.effects.burst({x:side*1.8,y:1.9,z:PLAYER_Z-.55},'#ffe364',64,2);
+   this.effects.burst({x:side*1.4,y:1.4,z:PLAYER_Z},'#62faff',32,1.4);
+  }
+  const run=this.runId;
+  setTimeout(()=>{if(this.runId===run&&this.state==='over')this.onEnd('delivered');},1000);
  }
  crash(kind){
   this.state='over';this.audio.setRunning(false);this.audio.effect('crash');this.shake=1;this.onCrash?.();
@@ -213,27 +217,25 @@ export class Runner {
   // A short beat of stillness lands the hit before the results appear.
   setTimeout(()=>{if(this.runId===run&&this.state==='over')this.onEnd(kind);},650);
  }
- frame(now){requestAnimationFrame(this.frame);const frameDuration=now-this.previous;const dt=Math.min(frameDuration/1000,.05);this.previous=now;
-  if(document.hidden)return;
+ frame(now){requestAnimationFrame(this.frame);const frameDuration=now-this.previous;const dt=Math.min(Math.max(frameDuration,0)/1000,.05);this.previous=now;
+  if(document.hidden||(this.state==='idle'&&this.view==='title'&&this.time>0))return;
   this.time+=dt;
-  const running=this.state==='running',idle=this.state==='idle'||this.state==='countdown',difficulty=runDifficulty(this.elapsed,this.difficulty);if(running){
+  const running=this.state==='running',idle=this.state==='idle',difficulty=runDifficulty(this.elapsed,this.difficulty);if(running){
    this.tailwind=Math.max(0,this.tailwind-dt);this.windBlend+=((this.tailwind>0?1:0)-this.windBlend)*(1-Math.exp(-dt*3));
   }
-  const speed=running?difficulty.speed*this.powers.speedFactor*(1+.12*this.windBlend):idle?ATTRACT_SPEED:0;
+  const speed=running?difficulty.speed*this.powers.speedFactor*(1+.12*this.windBlend):0;
   this.audio.setRunning(running,difficulty.level);
   this.frameStartX=this.lastRenderedX??this.x;
   const previousPhase=this.stridePhase;if(running||idle)this.stridePhase+=strideRate(running?speed:12)*dt*(running?1:.8);
-  if(running){this.powers.tick(dt);this.elapsed+=dt;this.distance+=speed*dt;while(this.courseEnd-this.distance<150)this.spawnWave();}
-  if(running||idle)this.scenery.update(dt,speed,this.elapsed,this.windBlend);
+  if(running){this.powers.tick(dt);this.elapsed+=dt;this.distance=Math.min(this.finishDistance,this.distance+speed*dt);while(this.courseEnd-this.distance<150)this.spawnWave();}
+  if(running||idle||this.state==='countdown')this.scenery.update(dt,speed);
   const duck=(this.ducking||this.elapsed<this.duckUntil)&&this.jumpY<.1;
   const cameraBody=this.controlMode==='camera';
   if(cameraBody&&running&&this.bodyPose){this.bodyPose=this.posePredictor.sample(now+Math.min(12,this.frameMs*.5));this.x=this.bodyPose.x;this.jumpY=this.bodyPose.lift;}
   if(running&&!cameraBody){this.x=nextLanePosition(this.x,this.lane,dt);if(this.jumpY>0||this.velocity>0){this.velocity-=22*dt;this.jumpY=Math.max(0,this.jumpY+this.velocity*dt);if(this.jumpY===0)this.velocity=0;}}
   for(const e of this.entities){
    e.previousZ=e.mesh.position.z;
-   if(running||idle){e.mesh.position.z+=speed*dt*e.travelFactor;
-    if(idle&&e.mesh.position.z-e.depth/2>24)e.mesh.position.z-=170;
-   }
+   if(running)e.mesh.position.z+=speed*dt*e.travelFactor;
   }
   if(cameraBody&&(running||this.poseDirty)){this.refreshBody(running?dt:0);this.poseDirty=false;}
   const avatar=cameraBody?this.bodyAvatar:this.keyboardAvatar;
@@ -245,10 +247,9 @@ export class Runner {
    const pose=runningPose(this.x,this.jumpY,PLAYER_Z,this.stridePhase,duck,this.jumpY);
    this.keyboardAvatar.update(pose,pose,running||idle?dt:0);
   }
-  this.keyboardAvatar.flame.points.visible=this.keyboardAvatar.group.visible;this.bodyAvatar.flame.points.visible=this.bodyAvatar.group.visible;
   this.scenery.placeFootShadows(avatar,0);
   if(running){
-   const airborne=this.jumpY>.10,isDucking=cameraBody?!!this.bodyPose&&this.bodyPose.joints.head.y<1.65:duck;
+   const airborne=this.jumpY>.10,isDucking=cameraBody?!!this.bodyPose&&isCrouching(this.bodyPose):duck;
    const pan=this.x/4,foot={x:this.x,y:.05,z:PLAYER_Z};
    if(airborne&&!this.wasAirborne)this.audio.effect('jump',{pan});
    if(!airborne&&this.wasAirborne){this.audio.effect('land',{pan});this.effects.puff(foot,7,.6);this.shake=Math.max(this.shake,.18);}
@@ -277,7 +278,7 @@ export class Runner {
       const aligned=Math.abs(atX-e.lane*2.55)<.94;
       if(!aligned)matched=false;
       else if(e.action==='jump')contactAt=this.elapsed-dt*(1-fraction);
-      else matched=e.action==='thread'||(cameraBody?this.bodyPose?.joints.head.y<1.46:duck);
+      else matched=e.action==='thread'||(cameraBody?isCrouching(this.bodyPose):duck);
      }
      if(e.action==='jump' && matched===undefined){
       matched=judgeJump(e,this.elapsed,this.jumpY>.24,contactAt);
@@ -300,7 +301,7 @@ export class Runner {
     const touched=near&&sweptBodyHits(bounds,this.previousBounds,obstacleBoxes(kind,e.lane,z,z,shape),obstacleBoxes(kind,e.lane,e.previousZ,e.previousZ,shape));
     const magnet=e.kind==='coin'&&this.powers.remaining.magnet>0&&Math.abs(z-PLAYER_Z)<6&&Math.abs(e.mesh.position.y-(this.jumpY+1.2))<2;
     if(e.kind==='powerup'&&touched){this.powers.activate(e.power);this.announce(POWERUPS[e.power].name,e.power);this.audio.effect('powerup');this.effects.burst(e.mesh.position,CHARM_COLORS[e.power],28,1.2);this.removeEntity(e);this.entities.splice(i,1);continue;}
-    if(e.kind==='coin'&&(touched||magnet)){this.collectLeaf(e);this.removeEntity(e);this.entities.splice(i,1);continue;}
+    if(e.kind==='coin'&&(touched||magnet)){this.collectLetter(e);this.removeEntity(e);this.entities.splice(i,1);continue;}
     // Once beyond both the player and the magnet, this trail is definitively missed.
     if(e.kind==='coin'&&e.trail&&!e.trail.missed&&z>PLAYER_Z+6){
      e.trail.missed=true;this.trailChain=0;
@@ -311,16 +312,24 @@ export class Runner {
      const highEnough=jumping&&lowestY>e.height+hurdleHeight;
      hit=judgeJump(e,this.elapsed,highEnough,touched?this.elapsed:undefined)===false;
     }
-    if(e.kind!=='coin'&&e.kind!=='powerup'&&hit){if(this.powers.absorb(e)){if(this.event!=='Shield saved you'){this.announce('Shield saved you','shield');this.audio.effect('shield');this.shake=.5;this.effects.burst({x:this.x,y:1,z:PLAYER_Z},CHARM_COLORS.shield,32,1.8);}continue;}this.crash(e.kind);break;}
+    if(e.kind!=='coin'&&e.kind!=='powerup'&&hit){
+    if(!this.powers.absorb(e)){this.crash(e.kind);break;}
+    if(this.event!=='Shield saved you'||this.elapsed>this.eventUntil){
+     this.announce('Shield saved you','shield');this.audio.effect('shield');this.shake=.5;
+     this.effects.burst({x:this.x,y:1,z:PLAYER_Z},CHARM_COLORS.shield,32,1.8);
+    }
+    this.removeEntity(e);this.entities.splice(i,1);continue;
+   }
     if(z-e.depth/2>15&&(e.jumpContactAt===undefined||e.jumpJudged)){this.removeEntity(e);this.entities.splice(i,1);}
    }
   }
+  if(this.state==='running'&&this.distance>=this.finishDistance)this.deliver();
   this.lastRenderedX=this.x;
   if(running){this.previousBounds=bounds;this.onUpdate(this);}else this.previousBounds=null;
-  this.wisps.draw(this.entities,this.time);
+  this.letters.draw(this.entities,this.time);
   for(const e of this.entities)if(e.kind==='powerup'){e.mesh.rotation.y=this.time*1.6;e.mesh.position.y=1.3+Math.sin(this.time*3)*.12;}
   const moving=running||idle;
-  this.effects.update(moving||this.state==='over'?dt:0,this.x,this.jumpY,PLAYER_Z,this.powers,this.time,{speed:moving?speed:0,wind:this.windBlend,tip:avatar.group.visible&&moving?avatar.tailTip():null,fire:avatar.fire});
+  this.effects.update(moving||this.state==='over'?dt:0,this.x,this.jumpY,PLAYER_Z,this.powers,this.time,{speed:moving?speed:0,wind:this.windBlend,boost:this.tailwind>0,tip:avatar.group.visible&&moving?avatar.scarfTip():null,fire:avatar.fire});
   this.updateCamera(dt,speed);
   if(frameDuration>0&&frameDuration<250)this.frameMs+=(frameDuration-this.frameMs)*.025;if(now-(this.qualityCheck||0)>1500){this.qualityCheck=now;this.updateQuality();}
   if(now>this.nextShadow){this.renderer.shadowMap.needsUpdate=true;this.nextShadow=now+(this.controlMode==='camera'?50:16);}

@@ -1022,13 +1022,15 @@ function collectMedia() {
 }
 
 function copyStatic() {
-  fs.cpSync(path.join(ROOT, "src", "foxfire"), path.join(OUTPUT, "foxfire"), { recursive: true });
-  const foxfireIndex = path.join(OUTPUT, "foxfire", "index.html");
-  const gameHtml = fs.readFileSync(foxfireIndex, "utf8");
-  fs.writeFileSync(foxfireIndex, gameHtml.replace("</head>", GA_HEAD + "\n</head>"));
-  // The game was called Brushbolt before it became Foxfire. Keep old links working.
-  ensureDir(path.join(OUTPUT, "brushbolt"));
-  fs.writeFileSync(path.join(OUTPUT, "brushbolt", "index.html"), '<!doctype html><meta charset="utf-8"><title>Foxfire</title><link rel="canonical" href="/foxfire/"><meta http-equiv="refresh" content="0; url=/foxfire/"><script>location.replace("/foxfire/"+location.search+location.hash)</script><a href="/foxfire/">Foxfire has moved here.</a>\n');
+  fs.cpSync(path.join(ROOT, "src", "updraft"), path.join(OUTPUT, "updraft"), { recursive: true });
+  const gameIndex = path.join(OUTPUT, "updraft", "index.html");
+  const gameHtml = fs.readFileSync(gameIndex, "utf8");
+  fs.writeFileSync(gameIndex, gameHtml.replace("</head>", GA_HEAD + "\n</head>"));
+  // Keep previous game links working without counting another page view.
+  for (const oldName of ["brushbolt", "foxfire"]) {
+    ensureDir(path.join(OUTPUT, oldName));
+    fs.writeFileSync(path.join(OUTPUT, oldName, "index.html"), '<!doctype html><meta charset="utf-8"><title>Updraft</title><link rel="canonical" href="/updraft/"><meta http-equiv="refresh" content="0; url=/updraft/"><script>location.replace("/updraft/"+location.search+location.hash)</script><a href="/updraft/">Play Updraft</a>\n');
+  }
   ensureDir(path.join(OUTPUT, "assets"));
   fs.writeFileSync(path.join(OUTPUT, "assets", "styles.css"), minifyCss(fs.readFileSync(path.join(ROOT, "src", "static", "styles.css"), "utf8")));
   fs.copyFileSync(path.join(ROOT, "src", "static", "site.js"), path.join(OUTPUT, "assets", "site.js"));

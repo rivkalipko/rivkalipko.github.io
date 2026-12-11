@@ -1,7 +1,7 @@
 // Zane Little's CC0 "Apple Cider Juiced!" plays during runs. If the recording
 // cannot load, a small pentatonic score is synthesized in its place.
 // https://www.newgrounds.com/audio/listen/1475739 · https://opengameart.org/content/apple-cider-juiced
-const SCORE={title:'Apple Cider Juiced!',recording:'./assets/apple-cider-juiced.m4a',fallbackTitle:'Foxfire',bpm:116,roots:[50,55,47,52],scale:[0,2,4,7,9],melody:[0,-1,-1,2,3,-1,4,-1,-1,2,-1,1,3,-1,1,-1],bass:[0,6,10],kick:[0,8],snare:[4,12],hats:[2,6,10,14]};
+const SCORE={title:'Apple Cider Juiced!',recording:'./assets/apple-cider-juiced.m4a',fallbackTitle:'Air Mail',bpm:116,roots:[50,55,47,52],scale:[0,2,4,7,9],melody:[0,-1,-1,2,3,-1,4,-1,-1,2,-1,1,3,-1,1,-1],bass:[0,6,10],kick:[0,8],snare:[4,12],hats:[2,6,10,14]};
 function playScoreStep(audio,score,step,time){
  const beat=step%16,bar=Math.floor(step/16),root=score.roots[Math.floor(bar/2)%score.roots.length],bus='music';
  const note=(midi,duration,gain,type='sine',extra={})=>audio.voice({frequency:440*2**((midi-69)/12),time,duration,gain,type,bus,...extra});
@@ -132,7 +132,12 @@ export class RunAudio{
    case 'train':noise(.65,.14,430);note(65,.6,.07,{end:42,attack:.08});break;
    case 'crash':noise(.30,.25,1100);note(150,.40,.19,{end:30});break;
    case 'count':note(index===1?660:440,.10,.10);break;
-   case 'start':chord([69,73,76,81]);break;
+   case 'start':
+    noise(.55,.1,950);
+    chord([69,73,76,81]);break;
+   case 'delivered':
+    [69,73,76,81,83,85,88].forEach((m,i)=>note(hz(m),.65,.14,{type:'triangle',time:c.currentTime+i*.09,pan:(i-3)*.14}));
+    break;
    case 'level':case 'streak':chord([76,81,88]);break;
    case 'roof':note(460,.12,.07,{end:680});break;
   }

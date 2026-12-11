@@ -1,20 +1,37 @@
 import * as T from './vendor/three.module.js';
-import {Glows} from './look.js';
+import {Builder,Glows,unlit} from './look.js';
 import {CHARM_COLORS} from './pickups.js';
 
-// All run effects are glow points or a few line segments: sparks for pickups,
-// dust for footfalls, the foxfire trail from the tail, a shield bubble and
-// speed streaks for a Tailwind.
+// Folded airmail escorts fly outside the runway. One shared geometry keeps
+// the animation cheap even when the motion tracker is running.
+function foldPlane(){
+ const paper=new Builder(),nose=[0,0,-1.24],keel=[0,-.29,.9];
+ for(const side of [-1,1]){
+  const fold=[side*.15,.08,.6],tip=[side*.98,.3,.94];
+  const edge=t=>[tip[0]*t,tip[1]*t,nose[2]+(tip[2]-nose[2])*t];
+  paper.tri(side<0?'#bcd1ed':'#5579ad',nose,keel,fold);
+  paper.tri(side<0?'#fff8d8':'#ffedb5',nose,fold,edge(.8));
+  paper.tri('#e84c32',fold,edge(.8),edge(.89));
+  paper.tri('#fff5d7',fold,edge(.89),edge(.94));
+  paper.tri('#1765aa',fold,edge(.94),tip);
+ }
+ return paper.mesh(unlit({side:T.DoubleSide}),{cast:false,receive:false});
+}
+
 export class RunEffects{
  constructor(scene){
   this.reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches||false;
+  const plane=foldPlane();
+  this.escorts=Array.from({length:4},()=>{
+   const mesh=plane.clone();mesh.visible=false;scene.add(mesh);return mesh;
+  });
   this.sparks=new Glows(220,{dynamic:true});scene.add(this.sparks.points);
   this.dust=new Glows(80,{dynamic:true,soft:true,order:1});scene.add(this.dust.points);
   this.trail=new Glows(70,{dynamic:true});scene.add(this.trail.points);
   this.aura=new Glows(16,{dynamic:true});scene.add(this.aura.points);
   this.particles=Array.from({length:220},()=>({life:0}));this.cursor=0;
   this.puffs=Array.from({length:80},()=>({life:0}));this.puffCursor=0;
-  this.tail=[];this.tailColor=new T.Color('#7af2e2');this.hot=new T.Color('#fff4d8');this.color=new T.Color();
+  this.tail=[];this.tailColor=new T.Color('#ffd540');this.hot=new T.Color('#fff4d8');this.color=new T.Color();
   // A fresnel bubble for the shield.
   this.bubble=new T.Mesh(new T.SphereGeometry(1,28,18),new T.ShaderMaterial({
    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
@@ -46,14 +63,14 @@ export class RunEffects{
    Object.assign(p,{x:position.x+(Math.random()-.5)*spread,y:position.y+.05,z:position.z+(Math.random()-.5)*.2,vx:(Math.random()-.5)*.8,vy:.3+Math.random()*.5,life:.55,total:.55,size:.35+Math.random()*.25});
   }
  }
- reset(){for(const p of this.particles)p.life=0;for(const p of this.puffs)p.life=0;this.tail.length=0;this.sparks.commit(0);this.dust.commit(0);this.trail.commit(0);this.bubble.visible=false;}
- update(dt,x,y,z,powers,time,{speed=0,wind=0,tip=null,fire=0}={}){
+ reset(){for(const p of this.particles)p.life=0;for(const p of this.puffs)p.life=0;this.tail.length=0;for(const plane of this.escorts)plane.visible=false;this.streaks.visible=false;this.streaks.material.opacity=0;this.sparks.commit(0);this.dust.commit(0);this.trail.commit(0);this.bubble.visible=false;}
+ update(dt,x,y,z,powers,time,{speed=0,wind=0,boost=false,tip=null,fire=0}={}){
   let n=0;
   for(const p of this.particles){
    if(p.life<=0)continue;p.life-=dt;if(p.life<=0)continue;
    p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=(p.vz+speed*.6)*dt;p.vy-=4.2*dt;
    const t=p.life/p.total;
-   this.sparks.set(n++,p.x,p.y,p.z,p.size*(.5+t*.8),p.color,Math.min(1,t*1.6));
+   this.sparks.set(n++,p.x,p.y,p.z,p.size*(.25+t*.37),p.color,Math.min(1,t*1.6));
   }
   this.sparks.commit(n);
   let m=0;
@@ -64,8 +81,8 @@ export class RunEffects{
    this.dust.set(m++,p.x,p.y,p.z,p.size*(1.6-t*.8),'#b7a9c9',t*.32);
   }
   this.dust.commit(m);
-  // The tail's foxfire leaves a short wake that the forest carries away.
-  if(tip&&!this.reduced){
+  // The scarf sheds a short sunlit wake.
+  if(tip&&dt>0&&!this.reduced&&fire>.3){
    this.tail.unshift({x:tip.x,y:tip.y,z:tip.z,age:0});
    if(this.tail.length>this.trail.capacity)this.tail.length=this.trail.capacity;
   }
@@ -92,6 +109,18 @@ export class RunEffects{
   if(magnet)for(let i=0;i<8;i++){const ang=time*3.4+i*Math.PI/4;this.aura.set(a++,x+Math.cos(ang)*.95,y+1+Math.sin(time*2+i)*.35,z+Math.sin(ang)*.6,.38,CHARM_COLORS.magnet,.8);}
   if(focus)for(let i=0;i<6;i++){const ang=time*.9+i*Math.PI/3;this.aura.set(a++,x+Math.cos(ang)*1.1,y+.3+((time*.6+i/6)%1)*2.1,z+Math.sin(ang)*.7,.34,CHARM_COLORS.focus,.75);}
   this.aura.commit(a);
+  // Bank in from behind on takeoff, then climb away as the boost ends.
+  const launching=boost;
+  for(let i=0;i<this.escorts.length;i++){
+   const plane=this.escorts[i];
+   plane.visible=!this.reduced&&wind>.05;
+   if(!plane.visible)continue;
+   const s=i%2?1:-1,pair=i>>1,beat=i*1.7+time*2.3;
+   const arc=(1-wind)**2;
+   plane.position.set(s*(5.7+pair*1.25+arc*3+.35*Math.cos(beat)),2.1+pair*.98+.32*Math.sin(beat)+(launching?0:arc*10),z-2.7-pair*6+(launching?arc*12:-arc*25));
+   plane.rotation.set(.2+.13*Math.cos(beat)+(launching?0:arc*.62),-.22*s+.12*Math.sin(beat),s*(.29+.24*Math.sin(beat)+arc));
+   plane.scale.setScalar(Math.min(1,wind*3)*(.79+pair*.2));
+  }
   // Speed streaks during a Tailwind.
   const target=this.reduced?0:wind*.55;
   this.streaks.material.opacity+=(target-this.streaks.material.opacity)*Math.min(1,dt*4);

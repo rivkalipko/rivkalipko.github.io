@@ -7,7 +7,7 @@ export function obstacleHits(kind, jumpY, ducking) {
 export const DIFFICULTIES={
  easy:{name:'Easy',description:'More room to react, a gentler pace, and fewer obstacles.',start:13,cap:26,growth:.15,interval:1.8,minInterval:1.1,decay:.004,levelSeconds:24},
  normal:{name:'Normal',description:'A brisk run with mixed obstacles and steadily rising speed.',start:20,cap:40,growth:.32,interval:1.05,minInterval:.66,decay:.009,levelSeconds:12},
- hard:{name:'Hard',description:'Fast from the start, tight coin trails, and denser obstacles.',start:25,cap:46,growth:.42,interval:.92,minInterval:.62,decay:.009,levelSeconds:10}
+ hard:{name:'Hard',description:'Fast from the start, tight mail routes, and denser obstacles.',start:25,cap:46,growth:.42,interval:.92,minInterval:.62,decay:.009,levelSeconds:10}
 };
 export function difficultyKey(value){return Object.hasOwn(DIFFICULTIES,value)?value:'normal';}
 export function runDifficulty(elapsed,mode='normal'){
@@ -32,7 +32,15 @@ const PHRASES=[
  {turns:[0,-1,1,0],actions:['duck','run','run','duck']},
  {turns:[-1,0,1,0],actions:['run','jump','run','jump']}
 ];
-const FOREST_PLACES=['Cedar Path','Bamboo Hollow','Thousand Gates','Lantern Glade'];
+export const SKY_PORTS=['Port Azure','Windmill Row','Sunset Isles','Balloon Bay'];
+export const DAILY_LENGTH=1000;
+
+// The UTC date selects one course for all players at each pace.
+export function dailyFlight(date=new Date()){
+ const day=date.toISOString().slice(0,10);
+ const seed=Math.imul(Number(day.replaceAll('-','')),2654435761)>>>0;
+ return {day,seed};
+}
 
 export function waveLayout(wave,random=Math.random,elapsed=0,mode='normal',entryLane=0,previousPhrase=-1){
  mode=difficultyKey(mode);
@@ -54,7 +62,7 @@ export function waveLayout(wave,random=Math.random,elapsed=0,mode='normal',entry
   if(random()<.5)sideLanes.reverse();
   obstacles.push({lane:sideLanes[0],offset,kind:action==='run'?'bramble':random()<.5?'case':'bramble'});
   if(mode!=='easy'&&(action==='run'||mode==='hard'))obstacles.push({lane:sideLanes[1],offset,kind:action==='duck'?'barrier':action==='jump'?'sign':'case'});
-  // Five leaves trace the actual movement. A row's first two leaves cue the lane early.
+  // Five letters trace the actual movement. A row's first two letters cue the lane early.
   for(let k=0;k<5;k++){
    const u=k/4,lateral=k===0?.74:k===1?.96:1;
    const height=action==='jump'?Math.sin(Math.PI*u)*1.05:action==='duck'?-Math.sin(Math.PI*u)*.50:0;
@@ -62,7 +70,7 @@ export function waveLayout(wave,random=Math.random,elapsed=0,mode='normal',entry
   }
   if(row===1||row===3)signals.push({lane,offset,action:action==='run'?'thread':action});
  }
- return {phrase,entryLane,exitLane:lane,place:FOREST_PLACES[Math.floor((wave-1)/3)%FOREST_PLACES.length],route,obstacles,coins,signals,coinLane:entryLane,length:4*gap,gap};
+ return {phrase,entryLane,exitLane:lane,place:SKY_PORTS[Math.floor((wave-1)/3)%SKY_PORTS.length],route,obstacles,coins,signals,coinLane:entryLane,length:4*gap,gap};
 }
 
 export function median(values) { const v=[...values].sort((a,b)=>a-b); return v[Math.floor(v.length/2)]; }

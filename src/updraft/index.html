@@ -1,17 +1,24 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#14173a">
-<meta name="description" content="Foxfire: run a fox through a cedar forest at dusk, gathering foxfire. Step, jump and duck with your own body through your camera, or play with the keyboard.">
-<meta property="og:title" content="Foxfire"><meta property="og:description" content="A twilight running game you can play with your whole body.">
-<title>Foxfire</title>
-<link rel="icon" href="./assets/foxfire.svg" type="image/svg+xml">
+<meta name="theme-color" content="#073477">
+<meta name="description" content="Run the sky mail route in Updraft. Step, jump and duck with your body, or use the keyboard or swipes.">
+<meta property="og:title" content="Updraft"><meta property="og:description" content="Take the sky mail route. Play with your body, keyboard or swipes.">
+<meta property="og:image" content="https://rivka.me/updraft/assets/cover.webp">
+<title>Updraft</title>
+<link rel="icon" href="./assets/updraft.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="./assets/cover.webp" fetchpriority="high">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,600..900,100,0;1,9..144,600..900,100,1&family=Nunito:wght@600;700;800;900&display=swap">
-<link rel="stylesheet" href="./style.css?v=foxfire-3">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,900&amp;family=Barlow:wght@600;700;800;900&amp;display=swap">
+<link rel="stylesheet" href="./style.css">
 </head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
- <symbol id="i-wisp" viewBox="0 0 24 24"><path fill="currentColor" d="M12.6 1.8c.7 3.3 4.9 5.6 4.9 10.6A5.5 5.5 0 0 1 12 18a5.5 5.5 0 0 1-5.5-5.6c0-2.5 1.2-4 2.6-5.3.1 1.7.8 2.8 2 3.3-.5-3 .3-5.9 1.5-8.6z"/><circle cx="12" cy="20.6" r="1.4" fill="currentColor" opacity=".55"/></symbol>
+ <symbol id="i-mail" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></g></symbol>
+ <symbol id="i-camera" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3" fill="currentColor"/><path fill="currentColor" d="m17.5 10 4-3a.8.8 0 0 1 1.3.6v8.8a.8.8 0 0 1-1.3.6l-4-3z"/></symbol>
+ <symbol id="i-infinity" viewBox="0 0 24 24"><path d="M12 12c-6-10-10-5-10 0s4 10 10 0 10-5 10 0-4 10-10 0Z" fill="none" stroke="currentColor" stroke-width="2.5"/></symbol>
+ <symbol id="i-daily" viewBox="0 0 24 24"><path d="M7 2v5m10-5v5M3 10h18M4 5h16a1 1 0 0 1 1 1v14H3V6a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="m12 11 1.3 2.5 2.8.5-2.1 2 .5 2.6-2.5-1.2-2.5 1.2L10 16l-2.1-2 2.8-.5Z" fill="currentColor"/></symbol>
+ <symbol id="i-plane" viewBox="0 0 24 24"><path fill="currentColor" d="M1 11 23 2l-7.5 20-4.9-7.2L20 5.2 8.5 13.6z"/></symbol>
+ <symbol id="i-forward" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
  <symbol id="i-streak" viewBox="0 0 24 24"><path fill="currentColor" d="M13.5 2 4.5 13.6h6.2L9.6 22l9.3-12h-6.3z"/></symbol>
  <symbol id="i-wind" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M3 8.5h10.5a3 3 0 1 0-3-3M3 12.5h15a3 3 0 1 1-3 3M3 16.5h6.5"/></symbol>
  <symbol id="i-perfect" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5 14.4 9.6 21.5 12 14.4 14.4 12 21.5 9.6 14.4 2.5 12 9.6 9.6z"/></symbol>
@@ -30,12 +37,13 @@
  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></symbol>
  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L9.2 4.5A.8.8 0 0 0 8 5.2z"/></symbol>
  <symbol id="i-body" viewBox="0 0 24 24"><circle cx="12" cy="4.6" r="2.4" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" d="M5 9.5 12 8l7 1.5M12 8v6.5M12 14.5 8 21M12 14.5l4 6.5"/></symbol>
- <symbol id="i-keys" viewBox="0 0 24 24"><rect x="9" y="4" width="6" height="6" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="2.5" y="13" width="6" height="6" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="9" y="13" width="6" height="6" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="15.5" y="13" width="6" height="6" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+ <symbol id="i-keys" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 9h1m2 0h1m2 0h1m2 0h1m2 0h1M5 12h1m2 0h1m2 0h1m2 0h1m2 0h1M8 15h8" stroke="currentColor" stroke-width="1.7"/></symbol>
+ <symbol id="i-arrows" viewBox="0 0 24 24"><rect x="9" y="4" width="6" height="6" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="2.5" y="13" width="6" height="6" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="9" y="13" width="6" height="6" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="15.5" y="13" width="6" height="6" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
  <symbol id="i-close" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="m6 6 12 12M18 6 6 18"/></symbol>
  <symbol id="i-flag" viewBox="0 0 24 24"><path fill="currentColor" d="M5 21V3.5h12.5l-2.6 4.2 2.6 4.3H7V21z"/></symbol>
 </svg>
 <main class="game" id="shell" data-state="title">
-<section class="stage" id="viewport" aria-label="Foxfire">
+<section class="stage" id="viewport" aria-label="Updraft">
  <canvas id="game-canvas" aria-label="Three-lane running game"></canvas>
  <div class="grade" aria-hidden="true"></div>
  <div class="impact" id="impact" aria-hidden="true"></div>
@@ -48,10 +56,11 @@
   </div>
   <div class="hud-center"><div id="trail-hud" class="trail" role="img" aria-label="Trail progress"></div><div id="run-event" role="status" aria-live="polite" hidden></div></div>
   <div class="hud-right">
-   <div class="wisps" title="Foxfire gathered"><svg class="pic" aria-hidden="true"><use href="#i-wisp"/></svg><b id="coins">0</b><span class="sr-only">foxfire</span></div>
+   <div class="mail" title="Letters collected"><svg class="pic" aria-hidden="true"><use href="#i-mail"/></svg><b id="coins">0</b><span class="sr-only">letters</span></div>
    <button class="round" id="pause-button" aria-label="Pause run" disabled><svg class="pic" aria-hidden="true"><use href="#i-pause"/></svg></button>
   </div>
  </header>
+ <div class="route-progress" id="route-progress" role="progressbar" aria-label="Daily delivery" aria-valuemin="0" aria-valuemax="1000" hidden><i id="flight-line"><svg class="pic" aria-hidden="true"><use href="#i-plane"/></svg></i><svg class="pic" aria-hidden="true"><use href="#i-flag"/></svg></div>
  <div class="place-banner" id="place-banner" aria-hidden="true"><small>Entering</small><span id="district-label"></span></div>
  <div class="level-tag" id="difficulty-label">NORMAL · LEVEL 1</div>
 
@@ -62,22 +71,24 @@
  </nav>
 
  <div class="overlay title" id="overlay">
+  <div class="cover-art" aria-hidden="true"></div>
   <div class="title-card">
-   <p class="kicker">A twilight run</p>
-   <h1 class="wordmark" id="cover-title">Foxfire</h1>
-   <p class="deck" id="intro">Carry a fox through the cedar forest at dusk. Gather foxfire, leap the fallen trees and slip beneath the lanterns.</p>
-   <div class="actions">
-    <button class="btn primary" id="hero-camera"><svg class="pic" aria-hidden="true"><use href="#i-body"/></svg>Play with your body</button>
-    <button class="btn ghost" id="keyboard-start"><svg class="pic" aria-hidden="true"><use href="#i-keys"/></svg>Play with keyboard</button>
+   <h1 class="wordmark" id="cover-title">Updraft</h1>
+   <p class="deck" id="intro">Step, jump and duck to deliver the sky mail.</p>
+   <div class="launch">
+    <div class="routes" role="group" aria-label="Choose a route">
+     <button data-route="endless" aria-pressed="true"><svg class="pic" aria-hidden="true"><use href="#i-infinity"/></svg>Endless</button>
+     <button data-route="daily" aria-pressed="false"><svg class="pic" aria-hidden="true"><use href="#i-daily"/></svg>Daily · 1 km</button>
+    </div>
+    <div class="actions">
+     <button class="btn primary" id="hero-camera"><svg class="pic" aria-hidden="true"><use href="#i-camera"/></svg>Play with camera<svg class="pic arrow" aria-hidden="true"><use href="#i-forward"/></svg></button>
+     <button class="btn ghost" id="keyboard-start"><svg class="pic" aria-hidden="true"><use href="#i-keys"/></svg><span class="keyboard-option">Play with keyboard</span><span class="touch-option">Play with swipes</span></button>
+    </div>
+    <p class="fine">Camera video stays on this device.</p>
+    <p class="best" id="cover-best" hidden></p>
    </div>
-   <p class="best" id="cover-best" hidden></p>
-   <p class="fine">Your camera feed never leaves this device. Arrow keys, WASD and swipes also work.</p>
   </div>
-  <ul class="moves" aria-label="How to play">
-   <li><svg class="pic" aria-hidden="true"><use href="#i-step"/></svg><span><b>Step</b> between lanes</span></li>
-   <li><svg class="pic" aria-hidden="true"><use href="#i-jump"/></svg><span><b>Jump</b> fallen trees</span></li>
-   <li><svg class="pic" aria-hidden="true"><use href="#i-duck"/></svg><span><b>Duck</b> the lanterns</span></li>
-  </ul>
+  <button class="quick-pace" id="quick-pace" aria-label="Change pace"><svg class="pic" aria-hidden="true"><use href="#i-streak"/></svg><span id="pace-label">Normal</span><span class="adjust" aria-hidden="true">⌄</span></button>
  </div>
 </section>
 
@@ -86,14 +97,17 @@
  <div class="field"><label for="difficulty-select">Pace</label><select id="difficulty-select"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select><p id="difficulty-description"></p><small id="difficulty-note">Applies to your next run.</small></div>
  <div class="field"><label for="graphics-quality">Graphics</label><select id="graphics-quality"><option value="auto">Auto</option><option value="fast">Lowest latency</option><option value="detail">High detail</option></select></div>
  <div class="field"><label class="check"><input id="music-toggle" type="checkbox" checked> Music <span id="track-name"></span></label><label for="audio-volume">Volume</label><input id="audio-volume" type="range" min="0" max="100" value="45"><p id="audio-status"></p><p id="music-credit"><a href="https://www.newgrounds.com/audio/listen/1475739" target="_blank" rel="noopener">Apple Cider Juiced!</a> by Zane Little · <a href="https://opengameart.org/content/apple-cider-juiced" target="_blank" rel="noopener">CC0</a></p></div>
- <h3>Charms</h3>
+ <h3>How to play</h3>
+ <p>Step sideways, jump over low crates and duck under blue wings. Dodge stacks marked ×. You can also swipe or use the arrow keys.</p>
+ <p>The daily 1 km route changes at midnight UTC. Everyone at the same pace gets the same course.</p>
+ <h3>Power-ups</h3>
  <dl class="charms">
   <div><dt><svg class="pic shield" aria-hidden="true"><use href="#i-shield"/></svg>Jade shield</dt><dd>Shrugs off one hit.</dd></div>
-  <div><dt><svg class="pic magnet" aria-hidden="true"><use href="#i-magnet"/></svg>Magnet</dt><dd>Draws in nearby foxfire.</dd></div>
-  <div><dt><svg class="pic focus" aria-hidden="true"><use href="#i-focus"/></svg>Slow motion</dt><dd>Slows the forest for six seconds.</dd></div>
+  <div><dt><svg class="pic magnet" aria-hidden="true"><use href="#i-magnet"/></svg>Magnet</dt><dd>Draws in nearby letters.</dd></div>
+  <div><dt><svg class="pic focus" aria-hidden="true"><use href="#i-focus"/></svg>Slow motion</dt><dd>Slows the runway for six seconds.</dd></div>
  </dl>
  <h3>Scoring</h3>
- <p class="rules">Gather all five wisps on a trail for a <b>perfect trail</b>. Three perfect trails in a row raise a <b>Tailwind</b> that doubles your points. Glide through the rings for bonus foxfire.</p>
+ <p class="rules">Collect five letters in a row for a <b>full delivery</b>. Complete three deliveries in a row for a <b>Tailwind</b> that doubles your points. Run through rings for extra mail.</p>
  <h3>Camera</h3>
  <p id="performance-readout">Tracking runs on this device.</p>
  <label class="check"><input type="checkbox" id="show-hitboxes"> Show collision boxes</label>
@@ -109,4 +123,4 @@
 </section>
 <p class="sr-only" id="game-status" role="status">Ready to play</p><p class="sr-only" id="mode-label"></p>
 </main>
-<script type="importmap">{"imports":{"./app.js":"./app.js?v=foxfire-4","./engine.js":"./engine.js?v=foxfire-3","./world.js":"./world.js?v=foxfire-3","./look.js":"./look.js?v=foxfire-3","./fox.js":"./fox.js?v=foxfire-3","./pickups.js":"./pickups.js?v=foxfire-3","./effects.js":"./effects.js?v=foxfire-3","./audio.js":"./audio.js?v=foxfire-3","./rules.js":"./rules.js?v=foxfire-3","./body-pose.js":"./body-pose.js?v=foxfire-3","./character.js":"./character.js?v=foxfire-3","./gait.js":"./gait.js?v=foxfire-3","./powerups.js":"./powerups.js?v=foxfire-3","./tracking.js":"./tracking.js?v=foxfire-3"}}</script><script type="module" src="./app.js?v=foxfire-4"></script></body></html>
+<script type="module" src="./app.js"></script></body></html>

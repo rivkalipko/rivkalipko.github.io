@@ -72,10 +72,12 @@ function bounds(points,pad){
  for(const p of points)for(const k of ['x','y','z']){box.min[k]=Math.min(box.min[k],p[k]-pad);box.max[k]=Math.max(box.max[k],p[k]+pad);}
  return box;
 }
+const HEAD_RADIUS=.20,WING_BOTTOM=1.66;
+export const isCrouching=pose=>!!pose&&pose.joints.head.y+HEAD_RADIUS<WING_BOTTOM;
 export function bodyBoxes(pose){
  if(!pose)return [];
  const j=pose.joints,boxes=BODY_SEGMENTS.map(([a,b,r])=>bounds([j[a],j[b]],r*.85));
- boxes.push(bounds([j.head],.20));
+ boxes.push(bounds([j.head],HEAD_RADIUS));
  boxes.push(bounds([midpoint(j[11],j[12]),j.head],.08));
  // Split the torso across its width: an outstretched hand must not enlarge
  // the entire character's collision box or fill the gap under an arm.
@@ -94,7 +96,7 @@ export function obstacleBoxes(kind,lane,z,previousZ=z,{length=8,height=0}={}){
  // Collectibles have a small reach allowance on a fast sidestep or a late landing.
  if(kind==='coin')return [box(x,.98,.75,1.60,1.15)];
  // Posts are scenery. Ducking is judged only against the overhead panel.
- return kind==='sign'?[box(x,2.42,1.66,2.78,.44)]:[];
+ return kind==='sign'?[box(x,2.42,WING_BOTTOM,2.78,.44)]:[];
 }
 export const boxesIntersect=(a,b)=>['x','y','z'].every(k=>a.min[k]<=b.max[k]&&a.max[k]>=b.min[k]);
 export const bodyHits=(body,obstacles)=>body.some(a=>obstacles.some(b=>boxesIntersect(a,b)));

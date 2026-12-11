@@ -1,38 +1,45 @@
 import * as T from './vendor/three.module.js';
-import {Glows,toon} from './look.js';
+import {Glows,toon,Builder,unlit} from './look.js';
 
-// Foxfire wisps are the coins: a small white-hot flame inside a cyan halo.
-export const WISP_COLOR='#5ff0da';
-export class Wisps{
+// Air mail is drawn in one instanced pass, with a red seal visible from the chase camera.
+export const MAIL_COLOR='#ffc542';
+export class Letters{
  constructor(scene,capacity=256){
-  const profile=[[0,-.15],[.085,-.125],[.125,-.05],[.115,.04],[.07,.13],[.025,.22],[0,.27]].map(([x,y])=>new T.Vector2(x,y));
-  const flame=new T.LatheGeometry(profile,8);
-  this.core=new T.InstancedMesh(flame,new T.MeshBasicMaterial({color:'#e9fffb',toneMapped:false,fog:false}),capacity);
-  this.core.instanceMatrix.setUsage(T.DynamicDrawUsage);this.core.frustumCulled=false;this.core.count=0;scene.add(this.core);
-  this.glow=new Glows(capacity*2,{dynamic:true});scene.add(this.glow.points);
-  this.capacity=capacity;this.m=new T.Matrix4();this.q=new T.Quaternion();this.s=new T.Vector3();this.e=new T.Euler();this.at=new T.Vector3();this.white=new T.Color('#f2fffd');
+  const b=new Builder();
+  b.put('box','#713322',0,0,0,.59,.402,.06);
+  b.put('box','#ffe39e',0,0,.04,.552,.355,.03);
+  b.tri('#fffbed',[-.273,.174,.06],[0,-.035,.06],[.273,.174,.06]);
+  for(const side of [-1,1]){
+   b.put('box','#ad5b30',side*.133,.07,.063,.34,.022,.01,0,0,side*.63);
+   b.put('box','#df4321',side*.186,-.148,.061,.116,.037,.012);
+  }
+  b.put('disc','#ec4926',0,-.022,.075,.135,.027,.135,Math.PI/2);
+  this.core=new T.InstancedMesh(b.geometry(),unlit({side:T.DoubleSide}),capacity);
+  this.core.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  this.core.frustumCulled=false;this.core.count=0;scene.add(this.core);
+  this.capacity=capacity;this.matrix=new T.Matrix4();
+  this.rotation=new T.Quaternion();this.scale=new T.Vector3();this.euler=new T.Euler();this.at=new T.Vector3();
  }
  draw(entities,time){
-  let n=0,g=0;
+  let n=0;
   for(const e of entities){
    if(e.kind!=='coin'||n>=this.capacity)continue;
-   const p=e.mesh.position;if(p.z< -170||p.z>18)continue;
-   const seed=p.z*.37+e.lane*1.7,flicker=1+.08*Math.sin(time*13+seed*5)+.05*Math.sin(time*7.3+seed);
-   const bob=Math.sin(time*2.6+seed)*.07;
-   this.e.set(0,time*1.6+seed,.12*Math.sin(time*3.1+seed));this.q.setFromEuler(this.e);
-   this.s.set(.95,flicker*1.05,.95);
-   this.m.compose(this.at.set(p.x,p.y+bob,p.z),this.q,this.s);
-   this.core.setMatrixAt(n++,this.m);
-   this.glow.set(g++,p.x,p.y+bob+.02,p.z,1.35*flicker,WISP_COLOR,.95);
-   this.glow.set(g++,p.x,p.y+bob+.05,p.z,.42,this.white,.8);
+   const p=e.mesh.position;
+   if(p.z< -95||p.z>10)continue;
+   const phase=p.z*.12+e.lane*1.7+time*2;
+   this.euler.set(-.19,.32*Math.sin(phase),.15*Math.cos(phase));
+   this.rotation.setFromEuler(this.euler);
+   this.scale.setScalar(1+Math.min(.43,Math.max(0,-p.z*.019)));
+   this.at.set(p.x,p.y+Math.sin(phase)*.056,p.z);
+   this.core.setMatrixAt(n++,this.matrix.compose(this.at,this.rotation,this.scale));
   }
-  this.core.count=n;this.core.instanceMatrix.needsUpdate=true;this.glow.commit(g);
+  this.core.count=n;this.core.instanceMatrix.needsUpdate=true;
  }
 }
 
 // Bonus rings: a ring of light with a glyph that names the move.
-export const SIGNAL_COLORS={jump:'#ffc864',duck:'#79e6ff',thread:'#dccbff'};
-const ringGeometry=new T.TorusGeometry(.62,.045,6,40);ringGeometry.userData.shared=true;
+export const SIGNAL_COLORS={jump:'#ffbb22',duck:'#69f6ff',thread:'#ffbb22'};
+const ringGeometry=new T.TorusGeometry(.72,.068,7,44);ringGeometry.userData.shared=true;
 const glyphs={};
 function glyph(action){
  if(glyphs[action])return glyphs[action];
@@ -52,7 +59,7 @@ export function makeSignal(action){
  const ring=new T.Mesh(ringGeometry,material);group.add(ring);
  const mark=new T.Mesh(glyph(action),material);mark.position.z=.01;group.add(mark);
  const lights=new Glows(10);
- for(let i=0;i<8;i++){const a=i/8*Math.PI*2;lights.add(Math.cos(a)*.62,Math.sin(a)*.62,0,.55,color,.75);}
+ for(let i=0;i<8;i++){const a=i/8*Math.PI*2;lights.add(Math.cos(a)*.72,Math.sin(a)*.72,0,.55,color,.75);}
  lights.add(0,0,0,2.4,color,.35);lights.commit();lights.geometry.userData.shared=false;group.add(lights.points);
  group.userData.lights=lights.points;
  return group;

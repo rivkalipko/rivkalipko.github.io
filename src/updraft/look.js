@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.js';
 
-// Shared look for every object in Foxfire: flat-shaded toon surfaces with a
+// Shared look for every object in Updraft: flat-shaded toon surfaces with a
 // soft rim, unlit emissive parts, and additive glow points for anything that
 // gives off light. Keeping them in one place keeps the whole world coherent.
 
@@ -35,8 +35,8 @@ function toonRamp(bands=[92,170,255]){
  ramps.set(key,ramp);return ramp;
 }
 
-// A toon material with a view-dependent rim. The rim catches the sunset on
-// silhouettes so the fox and the obstacles separate from the dusk.
+// A toon material with a view-dependent rim. The rim catches the sun on
+// silhouettes so the courier and the obstacles separate from the dusk.
 export function toon({color=0xffffff,vertexColors=true,rim=.22,rimColor='#ffb98c',flat=true,side=T.FrontSide,bands}={}){
  const m=new T.MeshToonMaterial({color,vertexColors,gradientMap:toonRamp(bands),side});
  m.flatShading=flat;
@@ -48,11 +48,11 @@ export function toon({color=0xffffff,vertexColors=true,rim=.22,rimColor='#ffb98c
    'float rimFacing=1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0);\n'+
    'outgoingLight+=rimColor*smoothstep(0.52,0.9,rimFacing);\n#include <opaque_fragment>');
  };
- m.customProgramCacheKey=()=>'foxfire-toon';
+ m.customProgramCacheKey=()=>'updraft-toon';
  return m;
 }
 
-// Emissive parts (mushroom caps, lantern paper, wisps) ignore lighting.
+// Emissive parts (runway lights and markers) ignore lighting.
 export function unlit(options={}){return new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,...options});}
 
 // Bake many small parts into one colored, non-indexed mesh.
@@ -120,7 +120,7 @@ void main(){
  #ifdef SOFT_BLEND
   gl_FragColor=vec4(vTint.rgb,(halo*1.1)*vTint.a);
  #else
-  gl_FragColor=vec4(color*a,1.0);
+  gl_FragColor=vec4(color,clamp(a,0.,1.));
  #endif
  #include <colorspace_fragment>
 }`;
@@ -170,7 +170,7 @@ export class Glows{
  }
 }
 
-// A circular fade used for soft contact shadows under the fox and props.
+// A circular fade used for soft contact shadows under the courier and props.
 let contact;
 export function contactTexture(){
  if(contact)return contact;

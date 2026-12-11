@@ -32,12 +32,33 @@ export class RunEffects{
   this.particles=Array.from({length:220},()=>({life:0}));this.cursor=0;
   this.puffs=Array.from({length:80},()=>({life:0}));this.puffCursor=0;
   this.tail=[];this.tailColor=new T.Color('#ffd540');this.hot=new T.Color('#fff4d8');this.color=new T.Color();
-  // A fresnel bubble for the shield.
-  this.bubble=new T.Mesh(new T.SphereGeometry(1,28,18),new T.ShaderMaterial({
-   transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  // Keep the center clear over the painted courier. Use a mint rim and
+  // two sun glints instead of adding white light across the whole body.
+  this.bubble=new T.Mesh(new T.SphereGeometry(1,40,24),new T.ShaderMaterial({
+   transparent:true,depthWrite:false,
    uniforms:{color:{value:new T.Color(CHARM_COLORS.shield)},strength:{value:1}},
-   vertexShader:'varying vec3 vN;varying vec3 vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
-   fragmentShader:'varying vec3 vN;varying vec3 vV;uniform vec3 color;uniform float strength;void main(){float f=pow(1.-abs(dot(vN,vV)),2.6);gl_FragColor=vec4(color*(f*.9+.04)*strength,1.);\n#include <colorspace_fragment>\n}'
+   vertexShader:`
+    varying vec3 vN,vV;
+    void main(){
+     vec4 mv=modelViewMatrix*vec4(position,1.);
+     vN=normalMatrix*normal;
+     vV=-mv.xyz;
+     gl_Position=projectionMatrix*mv;
+    }`,
+   fragmentShader:`
+    varying vec3 vN,vV;
+    uniform vec3 color;
+    uniform float strength;
+    void main(){
+     vec3 n=normalize(vN);
+     float f=1.-clamp(dot(n,normalize(vV)),0.,1.);
+     float edge=smoothstep(.52,.85,f);
+     float glint=pow(max(0.,dot(n,normalize(vec3(-.56,.60,.48)))),80.);
+     glint+=pow(max(0.,dot(n,normalize(vec3(.80,-.43,.42)))),175.);
+     vec3 hue=mix(vec3(.014,.45,.47),color,smoothstep(.20,.61,f));
+     gl_FragColor=vec4(mix(hue,vec3(1.),max(edge,glint)),strength*clamp(glint+.47*f*f+.67*edge,0.,1.));
+     #include <colorspace_fragment>
+    }`
   }));
   this.bubble.visible=false;scene.add(this.bubble);
   const streaks=new Float32Array(48*6);

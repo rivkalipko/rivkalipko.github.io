@@ -1,20 +1,32 @@
 import * as T from './vendor/three.module.js';
-import {Glows,toon,Builder,unlit} from './look.js';
+import {Glows,toon} from './look.js';
 
 // Air mail is drawn in one instanced pass, with a red seal visible from the chase camera.
 export const MAIL_COLOR='#ffc542';
 export class Letters{
  constructor(scene,capacity=256){
-  const b=new Builder();
-  b.put('box','#713322',0,0,0,.59,.402,.06);
-  b.put('box','#ffe39e',0,0,.04,.552,.355,.03);
-  b.tri('#fffbed',[-.273,.174,.06],[0,-.035,.06],[.273,.174,.06]);
-  for(const side of [-1,1]){
-   b.put('box','#ad5b30',side*.133,.07,.063,.34,.022,.01,0,0,side*.63);
-   b.put('box','#df4321',side*.186,-.148,.061,.116,.037,.012);
+  const map=new T.TextureLoader().load(new URL('./assets/letter.webp',import.meta.url).href);
+  map.colorSpace=T.SRGBColorSpace;
+  const letter=new T.BoxGeometry(.638,.405,.036);
+  // A deep ink bevel maintains contrast against sunlit stone in the distance.
+  const colors=[],normal=letter.attributes.normal;
+  for(let i=0;i<normal.count;i++){
+   const broad=Math.abs(normal.getZ(i))>.9;
+   colors.push(...(broad?[1,1,1]:[.18,.09,.07]));
   }
-  b.put('disc','#ec4926',0,-.022,.075,.135,.027,.135,Math.PI/2);
-  this.core=new T.InstancedMesh(b.geometry(),unlit({side:T.DoubleSide}),capacity);
+  letter.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  const paper=new T.MeshBasicMaterial({map,vertexColors:true});
+  paper.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+    vec2 faceUv=clamp((vMapUv-.5)*vec2(1.072,1.116)+.5,0.,1.);
+    diffuseColor*=texture2D(map,faceUv);
+   `).replace('#include <opaque_fragment>',`
+    vec2 border=min(vMapUv,1.-vMapUv);
+    float inside=smoothstep(.038,.074,min(border.x*1.5,border.y));
+    outgoingLight=mix(vec3(.075,.026,.032),outgoingLight*vec3(1.24,1.11,.95),inside);
+    #include <opaque_fragment>`);
+  };
+  this.core=new T.InstancedMesh(letter,paper,capacity);
   this.core.instanceMatrix.setUsage(T.DynamicDrawUsage);
   this.core.frustumCulled=false;this.core.count=0;scene.add(this.core);
   this.capacity=capacity;this.matrix=new T.Matrix4();
@@ -29,7 +41,7 @@ export class Letters{
    const phase=p.z*.12+e.lane*1.7+time*2;
    this.euler.set(-.19,.32*Math.sin(phase),.15*Math.cos(phase));
    this.rotation.setFromEuler(this.euler);
-   this.scale.setScalar(1+Math.min(.43,Math.max(0,-p.z*.019)));
+   this.scale.setScalar(1+Math.min(.57,Math.max(0,-p.z*.027)));
    this.at.set(p.x,p.y+Math.sin(phase)*.056,p.z);
    this.core.setMatrixAt(n++,this.matrix.compose(this.at,this.rotation,this.scale));
   }

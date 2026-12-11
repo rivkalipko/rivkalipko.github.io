@@ -169,8 +169,8 @@ export class Runner {
   // Keep both outside lanes and outstretched hands inside a portrait viewport.
   const portrait=Math.min(1,Math.max(0,(1.15-this.camera.aspect)/.6)),halfWidth=3.85-portrait*.4;
   // Phones get a wider lens so the camera can stay close behind the runner.
-  this.baseFov=56+portrait*12;
-  this.chaseZ=PLAYER_Z+Math.max(7.4,halfWidth/(Math.tan(this.baseFov*Math.PI/360)*this.camera.aspect));
+  this.baseFov=53+portrait*13;
+  this.chaseZ=PLAYER_Z+Math.max(7.1,halfWidth/(Math.tan(this.baseFov*Math.PI/360)*this.camera.aspect));
   this.camera.updateProjectionMatrix();setGlowScale(this.renderer.getDrawingBufferSize(this.bufferSize).y,this.camera.fov);}
  // Blend the launch shot into the chase camera, then add
  // lane follow, a little roll, FOV kick for speed and shake for impacts.
@@ -190,7 +190,7 @@ export class Runner {
   const orbit=-.62+.16*Math.sin(t*.11)+p*(.46-.1*Math.sin(t*.11)),radius=4.7+p*5.2;
   const title={x:Math.sin(orbit)*radius,y:1.35+p*.65+.12*Math.sin(t*.23),z:PLAYER_Z+Math.cos(orbit)*radius,lx:.9-p*.5,ly:1.85-p*4.9,lz:PLAYER_Z-9+p*5.4,fov:48+p*12};
   // A tall screen tilts down so the runway fills the frame.
-  const chase={x:this.cameraX,y:4.35,z:this.chaseZ,lx:this.cameraX*.7,ly:1.45-p*2.4,lz:-16};
+  const chase={x:this.cameraX,y:3.92,z:this.chaseZ,lx:this.cameraX*.7,ly:.75-p*1.9,lz:-16};
   const lerp=(a,b)=>a+(b-a)*v;
   this.shake=Math.max(0,this.shake-dt*1.8);
   const s=this.reducedMotion?0:this.shake*this.shake*.45,sx=(Math.random()-.5)*s,sy=(Math.random()-.5)*s;
@@ -240,7 +240,7 @@ export class Runner {
   if(cameraBody&&(running||this.poseDirty)){this.refreshBody(running?dt:0);this.poseDirty=false;}
   const avatar=cameraBody?this.bodyAvatar:this.keyboardAvatar;
   const height=Math.max(0,this.jumpY);
-  this.shadow.position.set(this.x,.07,PLAYER_Z+.05);this.shadow.material.opacity=.5/(1+height*1.45);const scale=1+height*.22;this.shadow.scale.set(scale,scale,1);
+  this.shadow.position.set(this.x,.07,PLAYER_Z+.05);this.shadow.material.opacity=.64/(1+height*1.45);const scale=1+height*.22;this.shadow.scale.set(scale,scale,1);
   this.shadow.visible=avatar.group.visible;
   avatar.fire=Math.min(1,Math.min(1,this.powers.streak/20)*.7+this.windBlend*.6);avatar.wind=running||idle?speed:0;
   if(!cameraBody){

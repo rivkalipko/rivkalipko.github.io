@@ -10,7 +10,7 @@ const C={
  navy:hex('#22335b'), cream:hex('#fff3cf'), teal:hex('#087d8a'), hair:hex('#321f28'),
  scarf:hex('#ffce17'), scarfDeep:hex('#ff8815'), gold:hex('#ffb837'), red:hex('#e43d27')
 };
-const clamp=T.MathUtils.clamp,up=new T.Vector3(0,1,0);
+const clamp=T.MathUtils.clamp,up=new T.Vector3(0,1,0),rightward=new T.Vector3(1,0,0);
 const mix=(a,b,t)=>a.clone().lerp(b,clamp(t,0,1));
 
 // ---------------------------------------------------------------- geometry
@@ -41,9 +41,12 @@ function merge(list){
  let count=0;const index=[];
  for(const g of list){const n=g.attributes.position.count,idx=g.index?g.index.array:Array.from({length:n},(_,i)=>i);for(const i of idx)index.push(i+count);count+=n;}
  const out=new T.BufferGeometry();
- for(const name of ['position','normal','color']){
+ for(const name of ['position','normal','color','printUV']){
   const data=new Float32Array(count*3);let offset=0;
-  for(const g of list){data.set(g.attributes[name].array,offset);offset+=g.attributes[name].array.length;}
+  for(const g of list){
+   if(g.attributes[name])data.set(g.attributes[name].array,offset);
+   offset+=g.attributes.position.count*3;
+  }
   out.setAttribute(name,new T.BufferAttribute(data,3));
  }
  out.setIndex(index);return out;
@@ -57,79 +60,216 @@ function box(color,x,y,z,w,h,d,angle=0){
  const g=new T.BoxGeometry(w,h,d);
  g.rotateZ(angle);g.translate(x,y,z);return piece(g,color);
 }
-function headGeometry(){
- const head=[piece(ball(.224,.244,.212,0,-.027,-.033,22),C.skin)];
- // Rounded flight helmet with cream racing stripe, goggle strap and brass headphones.
- const shell=ball(.28,.269,.268,0,.054,.012,34);
- paint(weld(shell),v=>Math.abs(v.x)<.046?C.cream:C.teal);
- head.push(shell);
- const strap=new T.TorusGeometry(.276,.022,8,28);
- strap.rotateX(Math.PI/2);strap.translate(0,.07,.01);head.push(piece(strap,C.leather));
- for(const s of [-1,1]){
-  head.push(piece(ball(.071,.116,.107,s*.26,-.022,0),C.leather));
-  head.push(piece(ball(.04,.088,.087,s*.313,-.023,0),C.gold));
-  head.push(piece(ball(.025,.058,.056,s*.339,-.023,0),C.teal));
-  head.push(piece(ball(.116,.092,.05,s*.114,.123,-.23),C.gold));
-  head.push(piece(ball(.095,.068,.05,s*.114,.123,-.247),C.navy));
-  head.push(piece(ball(.023,.034,.014,s*.083,-.058,-.236),C.hair));
-  for(let i=0;i<3;i++){
-   const lock=ball(.085,.093,.092,s*(.04+i*.073),-.148+i*.008,.16-i*.021);
-   head.push(piece(lock,C.hair));
+// Project the two painted costume sheets in the local space of each part,
+// before posing. Hair, hardware, gloves and shearling keep their vertex paint.
+function fabric(g,sheet,project){
+ const p=g.attributes.position,uv=new Float32Array(p.count*3);
+ for(let i=0;i<p.count;i++){
+  const [u,v]=project(p.getX(i),p.getY(i),p.getZ(i));
+  uv.set([u,1-v,sheet],3*i);
+ }
+ g.setAttribute('printUV',new T.BufferAttribute(uv,3));
+ return g;
+}
+const details=(g,col,row,project)=>fabric(g,2,(x,y,z)=>{
+ const [u,v]=project(x,y,z);
+ return [(col+.035+.93*clamp(u,0,1))*.5,(row+.035+.93*clamp(v,0,1))*.5];
+});
+
+// Individually swept, tapered locks with warm hand-painted edge accents.
+function curl(s,i){
+ const back=i<5,k=i%5;
+ const start=new T.Vector3(s*(back?.017+.04*k:.167),back?-.073:-.062,back?.149:-.072);
+ const end=new T.Vector3(s*(back?.065+.057*k:.296),-.223+.03*Math.sin(i*3+s)+.01*k,back?.305-k*.018:.143);
+ const mid=start.clone().lerp(end,.56);mid.y-=.04;mid.z+=.025;
+ const path=new T.CatmullRomCurve3([start,mid,end]);
+ const g=new T.TubeGeometry(path,8,.075,8,false),p=g.attributes.position;
+ const v=new T.Vector3(),c=new T.Vector3();
+ for(let r=0;r<=8;r++){
+  const t=r/8;
+  path.getPointAt(t,c);
+  for(let j=0;j<9;j++){
+   const index=r*9+j;
+   v.fromBufferAttribute(p,index).sub(c).multiplyScalar((1-t*t)*.96+.018);
+   v.y*=.87;v.x*=.8;v.add(c);v.y+=(i%2?.051:.023)*Math.pow(t,5);
+   p.setXYZ(index,v.x,v.y,v.z);
   }
  }
- return merge(head);
+ return paint(weld(g),(v,n)=>mix(C.hair,hex('#a4582b'),(.32+.09*Math.sin(i))*Math.max(0,n.y-n.x*.3)));
 }
-function torsoGeometry(){
- const jacket=lathe([[.001,-.07],[.22,-.06],[.258,.025],[.226,.18],[.25,.32],[.29,.48],[.29,.56],[.21,.64],[.001,.68]],22);
- jacket.scale(1,1,.81);
- const parts=[piece(jacket,C.jacket),piece(ball(.234,.185,.18,0,-.025,0),C.navy)];
- const scarf=new T.TorusGeometry(.19,.071,10,28);
- scarf.rotateX(Math.PI/2);scarf.scale(1,1,.91);scarf.rotateX(-.17);scarf.translate(0,.622,0);
- parts.push(piece(scarf,C.scarf),piece(ball(.088,.065,.07,.14,.602,.165),C.scarf));
- parts.push(box(C.leather,0,.375,.196,.065,.72,.055,.69));
- parts.push(box(C.leather,.08,.164,.225,.421,.32,.158,-.072));
- parts.push(box(hex('#a74c24'),.08,.227,.31,.428,.173,.05,-.072));
- parts.push(box(C.gold,.08,.15,.35,.073,.09,.027,-.072));
+
+function headGeometry(){
+ const parts=[piece(ball(.212,.222,.202,0,-.053,-.022,22),C.skin)];
+ const helmet=lathe([[.001,-.115],[.237,-.113],[.268,-.079],[.277,.034],
+  [.272,.108],[.258,.167],[.235,.213],[.191,.259],[.138,.29],[.083,.307],[.024,.318],[.001,.319]],40);
+ helmet.scale(1,1,.995);
+ parts.push(fabric(piece(helmet,C.teal),1,(x,y)=>{
+  const t=clamp((.319-y)/.434,0,1);
+  // Keep the painted highlights inside the dome near its curved crown.
+  return [.2503+x*.68,.048+t*.878];
+ }));
  for(const s of [-1,1]){
-  parts.push(box(C.cream,.08+s*.069,.237,.348,.145,.025,.018,s*.29-.072));
+  parts.push(piece(ball(.065,.136,.115,s*.252,-.009,.001),C.leather));
+  parts.push(piece(ball(.042,.107,.099,s*.303,-.011,.001),C.gold));
+  parts.push(piece(ball(.021,.085,.082,s*.333,-.012,.001),hex('#a9511a')));
+  parts.push(piece(ball(.02,.069,.066,s*.342,-.013,.001),hex('#f4b54c')));
+  parts.push(piece(ball(.009,.036,.035,s*.357,-.013,.002),C.cream));
+  for(let i=0;i<2;i++){
+   parts.push(piece(ball(.013,.014,.012,s*.24,.022+i*.05,.143),C.gold));
+  }
+  // Bent leather straps and amber lenses sit above the eyes.
+  parts.push(piece(ball(.132,.104,.053,s*.113,.123,-.218),C.leather));
+  parts.push(piece(ball(.119,.091,.055,s*.113,.123,-.227),C.gold));
+  parts.push(piece(ball(.101,.076,.048,s*.113,.123,-.254),hex('#88431d')));
+  parts.push(piece(ball(.071,.04,.014,s*.126,.118,-.293),hex('#ffab26')));
+  parts.push(piece(ball(.022,.012,.008,s*.115-.034,.157,-.297),C.cream));
+  parts.push(piece(ball(.022,.038,.013,s*.076,-.063,-.211),C.hair));
+  parts.push(piece(ball(.008,.01,.006,s*.076-.006,-.054,-.222),C.cream));
+  for(let i=0;i<6;i++)parts.push(curl(s,i));
  }
+ parts.push(piece(ball(.018,.02,.026,0,-.106,-.211),C.skin));
  return merge(parts);
 }
-function limbGeometry(profile,color,trim){
- const g=lathe(profile,14);
- return paint(weld(g),v=>trim&&v.y>.77?trim:color);
+
+function torsoGeometry(){
+ const jacket=lathe([[.001,.02],[.246,.022],[.258,.046],[.252,.09],[.282,.108],[.298,.143],
+  [.278,.168],[.273,.208],[.281,.225],[.266,.278],[.284,.33],[.318,.49],[.307,.546],
+  [.27,.594],[.192,.638],[.001,.654]],28);
+ jacket.scale(1,1,.79);
+ const parts=[fabric(piece(jacket,C.jacket),1,(x,y)=>[.75+x*.675,.942-y*1.293])];
+ parts.push(details(piece(ball(.248,.183,.194,0,-.025,0),C.navy),0,1,(x,y)=>[x*1.8+.5,.33-y*2]));
+ const belt=lathe([[.234,-.035],[.25,-.029],[.252,.032],[.23,.039]],26);
+ belt.scale(1,1,.83);parts.push(piece(belt,C.leather));
+ // Rolled shearling and double folds of the yellow silk collar.
+ for(let i=0;i<3;i++){
+  const ring=new T.TorusGeometry(i===0?.208:.19,i===0?.065:.052,10,32);
+  ring.rotateX(Math.PI/2);ring.scale(1,1,.94);
+  ring.rotateZ(i===1?.12:-.07);ring.translate(0,.582+i*.043,0);
+  parts.push(piece(ring,[C.cream,C.scarfDeep,C.scarf][i]));
+ }
+ parts.push(piece(ball(.087,.07,.082,.145,.66,.165),C.scarf));
+ // The crossing strap tucks behind the satchel as the courier leans forward.
+ parts.push(box(C.leather,-.025,.36,.232,.062,.684,.038,.732));
+ for(const side of [-1,1])parts.push(box(hex('#d79c62'),-.025+.017*side,.36+.016*side,.254,.004,.65,.003,.732));
+ parts.push(box(C.gold,-.132,.478,.26,.08,.052,.023,.732));
+ parts.push(box(C.leather,-.132,.478,.28,.055,.025,.01,.732));
+ return merge(parts);
+}
+function satchelGeometry(){
+ // A rounded leather gusset, with a curved face to catch the light.
+ const g=new T.BoxGeometry(.407,.314,.164,12,10,6);
+ const p=g.attributes.position;
+ const v=new T.Vector3(),c=new T.Vector3();
+ for(let i=0;i<p.count;i++){
+  v.fromBufferAttribute(p,i);
+  c.set(clamp(v.x,-.166,.166),clamp(v.y,-.118,.118),clamp(v.z,-.044,.044));
+  v.sub(c).setLength(.038).add(c);
+  v.z+=.029*(1-(v.x/.205)**2);
+  p.setXYZ(i,v.x,v.y,v.z);
+ }
+ return details(piece(g,C.leather),0,0,(x,y)=>[.5+x*2.48,.5-y*3.19]);
+}
+function limbGeometry(profile,color){
+ return piece(lathe(profile,18),color);
+}
+function sleeve(){
+ const coat=limbGeometry([[.098,-.09],[.136,.12],[.145,.26],[.127,.44],[.141,.5],[.14,.58],[.12,.67],[.134,.73],[.12,.83]],C.jacket);
+ const cuff=limbGeometry([[.117,.75],[.135,.78],[.142,.9],[.117,.984],[.084,1]],C.cream);
+ return merge([details(coat,1,0,(x,y)=>[.5+x*3.32,y]),cuff]);
+}
+function trousers(profile){
+ const g=limbGeometry(profile,C.navy);
+ return details(g,0,1,(x,y)=>[.49+x*3.46,y]);
 }
 function shoeGeometry(){
- return merge([
-  piece(ball(.104,.086,.174,0,-.006,-.065),C.red),
-  piece(ball(.11,.042,.181,0,-.067,-.066),C.cream),
-  piece(ball(.087,.091,.09,0,.045,.003),C.red),
-  box(C.cream,0,.036,.092,.123,.049,.012)
- ]);
+ const canvas=g=>details(piece(g,C.red),1,1,(x,y,z)=>[.53+x*4+z,.78-y*4.6]);
+ const parts=[
+  canvas(ball(.112,.088,.194,0,.002,-.073,18)),
+  canvas(ball(.098,.115,.11,0,.055,0,16)),
+  piece(ball(.117,.04,.199,0,-.061,-.076,22),C.cream),
+  piece(ball(.115,.021,.193,0,-.089,-.074,20),hex('#ba754b')),
+  piece(ball(.107,.052,.079,0,-.016,-.2,16),C.cream),
+  box(C.cream,0,.05,.109,.119,.035,.01)
+ ];
+ for(let i=0;i<4;i++)parts.push(box(C.cream,0,.08+i*.011,-.143+i*.027,.128,.012,.012,.1*(i%2?1:-1)));
+ for(let i=0;i<7;i++)parts.push(box(C.leather,0,-.11,-.18+i*.037,.104,.004,.008));
+ return merge(parts);
+}
+function glove(){
+ const parts=[piece(ball(.084,.61,.076,0,.345,0),C.leather),
+  piece(ball(.042,.32,.04,.064,.35,.022,10),hex('#8c462a'))];
+ for(let i=0;i<4;i++){
+  const x=(i-1.5)*.037,y=.74-.045*Math.abs(i-1);
+  parts.push(piece(ball(.024,.25,.052,x,y,0,8),hex('#6b3726')));
+  parts.push(piece(ball(.021,.14,.046,x,y+.16,0,8),C.skin));
+ }
+ return merge(parts);
 }
 let cache;
 function geometries(){
  return cache??={
-  head:headGeometry(),torso:torsoGeometry(),
+  head:headGeometry(),torso:torsoGeometry(),bag:satchelGeometry(),
   neck:limbGeometry([[.108,0],[.111,1]],C.skin),
-  upperArm:limbGeometry([[.102,-.06],[.134,.18],[.125,.6],[.118,.8],[.104,1]],C.jacket,C.cream),
-  lowerArm:limbGeometry([[.083,-.06],[.09,.28],[.07,.8],[.067,1.05]],C.skin,C.leather),
-  thigh:limbGeometry([[.13,-.12],[.154,.2],[.146,.54],[.114,.94],[.104,1.08]],C.navy),
-  shin:limbGeometry([[.105,-.05],[.107,.3],[.09,.7],[.083,.79],[.068,.84],[.065,1.08]],C.navy,C.cream),
-  hand:piece(ball(.081,.72,.079,0,.43,0),C.leather),
-  foot:shoeGeometry(),elbow:piece(ball(.086,.087,.086),C.skin),
-  shoulder:piece(ball(.123,.124,.12),C.jacket),knee:piece(ball(.104,.11,.102),C.navy)
+  upperArm:sleeve(),
+  lowerArm:merge([limbGeometry([[.083,-.06],[.09,.28],[.07,.8],[.067,1.05]],C.skin),
+   limbGeometry([[.077,.64],[.088,.68],[.072,.76],[.083,.81],[.081,1.04]],C.leather),
+   limbGeometry([[.086,.665],[.089,.694],[.082,.716]],hex('#bc7d41'))]),
+  thigh:trousers([[.125,-.14],[.15,.15],[.151,.38],[.142,.56],[.129,.75],[.14,.8],[.113,.95],[.109,1.06]]),
+  shin:merge([trousers([[.103,-.04],[.12,.22],[.107,.4],[.092,.58],[.114,.64],[.096,.72],[.103,.78],[.079,.87]]),
+    limbGeometry([[.069,.79],[.062,1.03]],C.cream)]),
+  hand:glove(),
+  foot:shoeGeometry(),elbow:piece(ball(.089,.086,.086),C.skin),
+  shoulder:details(piece(ball(.137,.131,.136),C.jacket),1,0,(x,y)=>[.5+x*3,.5-y*3]),
+  knee:details(piece(ball(.11,.11,.11),C.navy),0,1,(x,y)=>[.5+x*4,.5-y*4])
  };
 }
 
-// ---------------------------------------------------------------- materials
+// Painted local colors carry most of the light. Soft cel bands, bounced
+// skylight and a narrow warm rim follow the moving surfaces in camera space.
 let suitMaterial,inkMaterial,ribbonMaterial;
-const suit=()=>suitMaterial??=toon({rim:.34,rimColor:'#ffcf9e',flat:false,bands:[150,206,255]});
+function suit(){
+ if(suitMaterial)return suitMaterial;
+ const material=new T.MeshBasicMaterial({vertexColors:true});
+ const sheets=['flight-kit','details'].map(name=>{
+  const ready={value:0};
+  const texture=new T.TextureLoader().load(new URL('./assets/'+name+'.webp',import.meta.url).href,()=>{ready.value=1;});
+  texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=2;
+  return {map:{value:texture},ready};
+ });
+ material.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,{
+   kit:sheets[0].map,cloth:sheets[1].map,kitReady:sheets[0].ready,clothReady:sheets[1].ready
+  });
+  shader.vertexShader='attribute vec3 printUV;varying vec3 garment;varying vec3 nView;\n'+
+   shader.vertexShader.replace('#include <begin_vertex>',`
+    garment=printUV;
+    nView=normalize(normalMatrix*normal);
+    #include <begin_vertex>`);
+  shader.fragmentShader=`
+   uniform sampler2D kit,cloth;
+   uniform float kitReady,clothReady;
+   varying vec3 garment,nView;
+  `+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 n=normalize(nView);
+   vec3 base=outgoingLight;
+   if(garment.z>1.5)base=mix(base,texture2D(cloth,garment.xy).rgb,clothReady);
+   else if(garment.z>.5)base=mix(base,texture2D(kit,garment.xy).rgb,kitReady);
+   float facing=dot(n,vec3(-.68,.71,.18));
+   vec3 sunlight=mix(vec3(.49,.47,.61),vec3(1.02,.96,.94),smoothstep(-.38,-.24,facing));
+   sunlight+=vec3(.27,.22,.14)*smoothstep(.39,.56,facing);
+   float rim=pow(1.-clamp(n.z,0.,1.),3.);
+   outgoingLight=base*sunlight+vec3(.56,.34,.116)*rim*smoothstep(-.1,.57,facing);
+   #include <opaque_fragment>`);
+ };
+ material.customProgramCacheKey=()=>'updraft-gouache-v1';
+ return suitMaterial=material;
+}
+
 // Inverted-hull outline: back faces pushed out along the normal by a fixed
 // number of pixels, whatever the distance.
 function ink(){
  if(inkMaterial)return inkMaterial;
- const m=new T.MeshBasicMaterial({color:'#1b1222',side:T.BackSide});
+ const m=new T.MeshBasicMaterial({color:'#412633',side:T.BackSide});
  m.onBeforeCompile=shader=>{
   shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
    #ifdef USE_SKINNING
@@ -138,13 +278,16 @@ function ink(){
     vec3 inkNormal=normal;
    #endif
    vec4 mvPosition=modelViewMatrix*vec4(transformed,1.0);
-   mvPosition.xyz+=normalize(normalMatrix*inkNormal)*.0026*clamp(-mvPosition.z,1.5,26.0);
+   mvPosition.xyz+=normalize(normalMatrix*inkNormal)*.00156*clamp(-mvPosition.z,1.5,26.0);
    gl_Position=projectionMatrix*mvPosition;`);
  };
  m.customProgramCacheKey=()=>'updraft-ink';
  return inkMaterial=m;
 }
 function part(parent,geometry){
+ // Every part needs the attribute, including solid metal and leather, so
+ // drawing a textured mesh before a plain one cannot leak attribute state.
+ if(!geometry.attributes.printUV)geometry.setAttribute('printUV',new T.BufferAttribute(new Float32Array(geometry.attributes.position.count*3),3));
  const mesh=new T.Mesh(geometry,suit());
  mesh.castShadow=true;parent.add(mesh);return mesh;
 }
@@ -160,54 +303,77 @@ function outline(mesh){
 class ScarfTail{
  constructor(parent,length,width,phase,drift=0,count=9){
   this.drift=drift;this.n=count+1;this.segment=length/count;this.width=width;this.phase=phase;
-  this.points=Array.from({length:this.n},()=>new T.Vector3());this.old=this.points.map(()=>new T.Vector3());this.velocity=this.points.map(()=>new T.Vector3());
-  this.d=new T.Vector3();this.side=new T.Vector3();this.q=new T.Quaternion();
-  const g=new T.BufferGeometry(),colors=new Float32Array(this.n*6),index=[];
+  this.points=Array.from({length:this.n},()=>new T.Vector3());this.velocity=this.points.map(()=>new T.Vector3());
+  this.d=new T.Vector3();this.side=new T.Vector3();this.q=new T.Quaternion();this.goal=new T.Vector3();
+  // Pleat the silk across its width, with a narrow ochre hem and forked tip.
+  this.fold=[-1,-.86,-.43,.01,.36,.88,1];
+  this.lift=[0,.01,.09,-.08,.11,.015,0];
+  this.crease=new T.Vector3();
+  const columns=this.fold.length;
+  const g=new T.BufferGeometry(),colors=new Float32Array(this.n*columns*3),index=[];
   for(let i=0;i<this.n;i++){
-   const k=i/(this.n-1),c=k>.8&&k<.9?C.gold:mix(C.scarf,C.scarfDeep,k*.45);
-   colors.set([c.r,c.g,c.b,c.r,c.g,c.b],i*6);
-   if(i<this.n-1)index.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);
+   const k=i/(this.n-1),c=mix(C.scarf,C.scarfDeep,k*.44);
+   for(let j=0;j<columns;j++){
+    const at=i*columns+j;
+    const tint=[.36,.78,.93,.61,1.1,1,.49][j];
+    colors.set([c.r*tint,c.g*tint*tint,c.b*tint],at*3);
+    if(i<this.n-1&&j<columns-1)index.push(at,at+1,at+columns,at+1,at+1+columns,at+columns);
+   }
   }
-  g.setAttribute('position',new T.BufferAttribute(new Float32Array(this.n*6),3).setUsage(T.DynamicDrawUsage));
+  g.setAttribute('position',new T.BufferAttribute(new Float32Array(colors.length),3).setUsage(T.DynamicDrawUsage));
   g.setAttribute('color',new T.BufferAttribute(colors,3));g.setIndex(index);
   this.geometry=g;
-  this.mesh=new T.Mesh(g,ribbonMaterial??=toon({rim:.35,rimColor:'#fff4b7',flat:false,side:T.DoubleSide,bands:[150,206,255]}));
+  this.mesh=new T.Mesh(g,ribbonMaterial??=toon({rim:.19,rimColor:'#ffe290',flat:false,side:T.DoubleSide,bands:[92,171,236]}));
   this.mesh.castShadow=true;this.mesh.frustumCulled=false;parent.add(this.mesh);
   this.ready=false;
  }
  reset(){this.ready=false;}
  place(anchor){
-  for(let i=0;i<this.n;i++){this.points[i].set(anchor.x,anchor.y-i*this.segment*.5,anchor.z+i*this.segment*.85);this.velocity[i].set(0,0,0);}
+  for(let i=0;i<this.n;i++){this.points[i].set(anchor.x+i*this.segment*.76,anchor.y,anchor.z+i*this.segment*.65);this.velocity[i].set(0,0,0);}
   this.ready=true;
  }
  step(anchor,dt,time,wind){
-  if(!this.ready)this.place(anchor);
+  if(!this.ready||this.points[0].distanceToSquared(anchor)>1.75)this.place(anchor);
+  if(!dt){this.d.subVectors(anchor,this.points[0]);for(const point of this.points)point.add(this.d);}
   const h=Math.min(dt,1/30);
+  this.points[0].copy(anchor);
   if(h>0){
-   this.points[0].copy(anchor);
+   const angle=this.drift*.039+.09*Math.sin(time*3.3+this.phase);
+   const breeze=Math.min(1,wind/18);
+   // A spring toward the wake models bending stiffness. Restore the length of
+   // each link from the collar out so the silk never stretches on a sidestep.
    for(let i=1;i<this.n;i++){
-    const p=this.points[i],v=this.velocity[i],k=i/(this.n-1),wave=time*10.5+this.phase-i*.85;
-    v.x+=(Math.sin(wave)*(2.4+wind*.4)*k+this.drift)*h;
-    v.y+=(-7.8+Math.sin(wave*1.17+.6)*(2.2+wind*.5)*k)*h;
-    v.z+=wind*1.55*h;
-    v.multiplyScalar(Math.exp(-h*3.6));
-    this.old[i].copy(p);p.addScaledVector(v,h);
+    const p=this.points[i],v=this.velocity[i],k=i/(this.n-1),wave=time*7.7+this.phase-k*6;
+    this.goal.set(Math.sin(angle)+.1*Math.sin(wave),.14+.42*breeze-.58*(1-breeze)+.15*Math.sin(time*4)+Math.sin(wave)*.48+this.phase*.085,Math.cos(angle));
+    this.goal.setLength(this.segment).add(this.points[i-1]);
+    this.d.subVectors(this.goal,p);
+    v.addScaledVector(this.d,460*h).multiplyScalar(Math.exp(-h*21));
+    p.addScaledVector(v,h);
+    const prev=this.points[i-1];
+    this.d.subVectors(p,prev);
+    this.d.x=Math.max(.012,this.d.x);
+    this.d.z=Math.max(.023,this.d.z);
+    this.d.setLength(this.segment);
+    p.copy(prev).add(this.d);
+    v.addScaledVector(this.d,-v.dot(this.d)/(this.segment*this.segment));
    }
-   for(let pass=0;pass<3;pass++)for(let i=1;i<this.n;i++){
-    const a=this.points[i-1],b=this.points[i];this.d.subVectors(b,a);
-    b.copy(a).addScaledVector(this.d,this.segment/(this.d.length()||1e-4));
-   }
-   for(let i=1;i<this.n;i++)this.velocity[i].subVectors(this.points[i],this.old[i]).multiplyScalar(1/h);
   }
   const pos=this.geometry.attributes.position.array;
   for(let i=0;i<this.n;i++){
    const k=i/(this.n-1),a=this.points[Math.max(0,i-1)],b=this.points[Math.min(this.n-1,i+1)];
    this.d.subVectors(b,a).normalize();this.side.crossVectors(this.d,up);
    if(this.side.lengthSq()<1e-4)this.side.set(1,0,0);this.side.normalize();
-   this.side.applyQuaternion(this.q.setFromAxisAngle(this.d,.55*k*Math.sin(time*8+this.phase-i*.7)));
+   this.side.applyQuaternion(this.q.setFromAxisAngle(this.d,1.04+.42*k*Math.sin(time*7+this.phase-i*.31)));
    const w=this.width*(1-.3*k)*.5,p=this.points[i];
-   pos[i*6]=p.x-this.side.x*w;pos[i*6+1]=p.y-this.side.y*w;pos[i*6+2]=p.z-this.side.z*w;
-   pos[i*6+3]=p.x+this.side.x*w;pos[i*6+4]=p.y+this.side.y*w;pos[i*6+5]=p.z+this.side.z*w;
+   this.crease.crossVectors(this.side,this.d);
+   for(let j=0;j<this.fold.length;j++){
+    const at=(i*this.fold.length+j)*3;
+    const cross=w*this.fold[j],fold=w*this.lift[j];
+    const notch=i===this.n-1?(1-Math.abs(this.fold[j]))*this.segment*.85:0;
+    pos[at]=p.x+this.side.x*cross+this.crease.x*fold-this.d.x*notch;
+    pos[at+1]=p.y+this.side.y*cross+this.crease.y*fold-this.d.y*notch;
+    pos[at+2]=p.z+this.side.z*cross+this.crease.z*fold-this.d.z*notch;
+   }
   }
   this.geometry.attributes.position.needsUpdate=true;this.geometry.computeVertexNormals();
  }
@@ -218,6 +384,7 @@ export class Courier{
  constructor(group){
   const G=geometries();
   this.root=new T.Group();group.add(this.root);outline(part(this.root,G.torso));
+  this.bag=outline(part(this.root,G.bag));
   this.neck=outline(part(group,G.neck));
   this.head=new T.Group();group.add(this.head);outline(part(this.head,G.head));
   this.limbs=[[true,1],[true,-1],[false,1],[false,-1]].map(([arm,side])=>{
@@ -227,16 +394,21 @@ export class Courier{
    return {ids,arm,upper,lower,endMesh,joint,cap};
   });
   this.shoes=this.limbs.filter(limb=>!limb.arm).map(limb=>limb.endMesh);
-  this.scarf=[new ScarfTail(group,1.22,.19,0,10),new ScarfTail(group,.85,.145,2.1,6)];
+  this.scarf=[new ScarfTail(group,1.42,.209,0,24,19),new ScarfTail(group,1.05,.142,2.1,19,16)];
   this.anchors=[new T.Vector3(.14,.61,.2),new T.Vector3(.12,.6,.2)];this.anchor=new T.Vector3();
   this.shoulders=new T.Vector3();this.across=new T.Vector3();this.rise=new T.Vector3();this.behind=new T.Vector3();
-  this.axis=new T.Vector3();this.basis=new T.Matrix4();this.reset();
+  this.axis=new T.Vector3();this.normal=new T.Vector3();this.tangent=new T.Vector3();this.basis=new T.Matrix4();this.reset();
  }
  reset(){this.scarf.forEach(tail=>tail.reset());}
  segment(mesh,a,b){
   mesh.position.copy(a);this.axis.subVectors(b,a);
   const length=this.axis.length();mesh.scale.y=Math.max(length,.001);
-  mesh.quaternion.setFromUnitVectors(up,this.axis.multiplyScalar(1/(length||1)));
+  if(length<.001)return;
+  // Give the seams a stable orientation through a fully vertical stride.
+  this.axis.divideScalar(length);
+  this.normal.crossVectors(Math.abs(this.axis.x)>.985?up:rightward,this.axis).normalize();
+  this.tangent.crossVectors(this.axis,this.normal);
+  mesh.quaternion.setFromRotationMatrix(this.basis.makeBasis(this.tangent,this.axis,this.normal));
  }
  update(pose){
   const j=pose.joints;
@@ -256,6 +428,8 @@ export class Courier{
   this.head.position.copy(j.head);this.head.position.y-=.03;
   this.segment(this.neck,this.shoulders,this.head.position);
   const step=clamp((j[27].z-j[28].z)/.76,-1,1);
+  this.bag.position.set(.145+.021*step,.109+.022*step*step,.296);
+  this.bag.rotation.set(-.07+.093*step,.24,-.16-.1*step);
   const tall=clamp((j.head.y-Math.min(j[27].y,j[28].y)-.86)/.93,0,1);
   this.head.quaternion.copy(this.root.quaternion);
   if(tracked&&j[0]&&j[rightEar]&&j[leftEar]){
@@ -270,11 +444,24 @@ export class Courier{
   for(const {ids,upper,lower,endMesh,arm,joint,cap} of this.limbs){
    const [start,hinge,end,tip]=ids;
    this.segment(upper,j[start],j[hinge]);this.segment(lower,j[hinge],j[end]);joint.position.copy(j[hinge]);cap?.position.copy(j[start]);
-   if(arm){this.segment(endMesh,j[end],j[tip]);continue;}
+   if(arm){
+    this.segment(endMesh,j[end],j[tip]);
+    endMesh.scale.y=clamp(endMesh.scale.y,.124,.17);
+    // Both gloves share one mesh. Keep the thumbs facing inward.
+    endMesh.scale.x=(tracked?1:-1)*(end===15?1:-1);
+    continue;
+   }
    endMesh.position.copy(j[end]);this.axis.subVectors(j[tip],j[end]);
+   // The webcam sometimes puts toes and heels in the same depth plane.
+   // Stabilize the boot orientation only, never the tracked collision pose.
+   if(tracked){
+    this.axis.z=Math.min(-.18,this.axis.z);
+    this.axis.x=clamp(this.axis.x,-.07,.07);
+    this.axis.y=clamp(this.axis.y,-.135,.085);
+   }
    const planar=Math.hypot(this.axis.x,this.axis.z);
    endMesh.rotation.set(Math.atan2(this.axis.y,planar||.001),Math.atan2(-this.axis.x,-this.axis.z),0,'YXZ');
-   endMesh.scale.z=clamp(this.axis.length()/.21,.62,1.6);
+   endMesh.scale.z=clamp(this.axis.length()/.21,.9,1.26);
   }
  }
  // Runs after the courier's world matrices are current.

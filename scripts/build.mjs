@@ -1003,13 +1003,6 @@ function buildProjects() {
             </div>
           </div>
         </article>
-        <article>
-          <div class="project-note">Causal inference <span>2024–2025</span></div>
-          <div>
-            <h3>Difference-in-differences tools in R</h3>
-            <p>While working with Yiqing Xu, I built an R package for factorial difference-in-differences and added confidence intervals, cumulative effects, sensitivity analyses, and plots to <code>fect</code>.</p>
-          </div>
-        </article>
       </div>
     </section>
     <section id="games" aria-labelledby="games-title">

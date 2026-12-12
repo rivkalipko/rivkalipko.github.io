@@ -92,7 +92,7 @@
     const buttons = [...document.querySelectorAll("[data-category-filter]")];
     const loadButton = document.querySelector("[data-load-more]");
     const sentinel = document.querySelector("[data-scroll-sentinel]");
-    const batchSize = 8;
+    const batchSize = 9;
     let visibleLimit = batchSize;
     let activeCategory = "all";
 

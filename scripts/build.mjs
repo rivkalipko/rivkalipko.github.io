@@ -624,8 +624,8 @@ function categoryLabel(category) {
   return CATEGORY_LABELS.get(category.id) || category.name;
 }
 
-function formatDate(post, month = "long") {
-  return new Intl.DateTimeFormat("en-US", { month, day: "numeric", year: "numeric", timeZone: "UTC" })
+function formatDate(post) {
+  return new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })
     .format(new Date(post.date_gmt || post.date));
 }
 
@@ -668,8 +668,6 @@ const SUN = icon('<circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m
 const NEXT = icon('<path d="M3 12h17m-7-7 7 7-7 7"/>', "next");
 const EXTERNAL = icon('<path d="M5 19 19 5M6 5h13v13"/>');
 
-const CHARLES = fs.readFileSync(path.join(ROOT, "src", "charles.svg"), "utf8");
-
 function header(route) {
   return `
     <a class="skip-link" href="#content">Skip to content</a>
@@ -680,11 +678,10 @@ function header(route) {
           <a href="/"${route === "/" ? ' aria-current="page"' : ""}>Home</a>
           <a href="/blog/"${route === "/blog/" ? ' aria-current="page"' : ""}>Blog</a>
           <a href="/#games">Games</a>
-        </nav>
-        <div class="tools">
+          <span class="nav-divider" aria-hidden="true"></span>
           <button class="icon-button" id="search-open" type="button" aria-label="Search" aria-haspopup="dialog">${SEARCH_ICON}</button>
           <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch color theme">${MOON}${SUN}</button>
-        </div>
+        </nav>
       </div>
     </header>`;
 }
@@ -721,7 +718,7 @@ function layout({ route, title, description, body, image = "", type = "website",
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(pageTitle)}</title>
   <meta name="description" content="${escapeHtml(description)}">
-  <meta name="theme-color" content="#fcfaf6">
+  <meta name="theme-color" content="#faf9f5">
   <link rel="canonical" href="${pageUrl}">
   <link rel="icon" href="/assets/icon.png">
   <link rel="preload" href="/assets/fonts/albert-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -771,20 +768,21 @@ function postThumbnail(post, priority = false) {
     ? 'loading="eager" fetchpriority="high" decoding="async"'
     : 'loading="lazy" decoding="async"';
   const dims = record?.width && record?.height ? ` width="${record.width}" height="${record.height}"` : "";
-  const srcset = record?.srcset ? ` srcset="${escapeHtml(record.srcset)}" sizes="(max-width: 650px) 28vw, 200px"` : "";
+  const srcset = record?.srcset ? ` srcset="${escapeHtml(record.srcset)}" sizes="(max-width: 760px) 88vw, (max-width: 959px) 43vw, 360px"` : "";
   return `<img src="${escapeHtml(src)}" alt="" ${loading}${dims}${srcset}>`;
 }
 
-function postCard(post, { priority = false, hidden = false } = {}) {
+function postCard(post, { priority = false, hidden = false, compact = false } = {}) {
+  const heading = compact ? "h3" : "h2";
   const thumbnail = postThumbnail(post, priority);
   const categorySlugs = recordCategories(post).map((category) => category.slug).join(" ");
   return `<article class="post-card"${hidden ? " hidden" : ""} data-categories="${escapeHtml(categorySlugs)}">
-    <div class="post-card-body">
-      <p class="post-meta">${postMeta(post, "short")}</p>
-      <h2><a href="/${post.slug}/">${escapeHtml(titleOf(post))}</a></h2>
-      <p class="excerpt">${escapeHtml(archiveExcerpt(post))}</p>
-    </div>
     ${thumbnail ? `<a class="post-card-image" href="/${post.slug}/" tabindex="-1" aria-hidden="true">${thumbnail}</a>` : ""}
+    <div class="post-card-body">
+      <p class="post-meta">${postMeta(post)}</p>
+      <${heading}><a href="/${post.slug}/">${escapeHtml(titleOf(post))}</a></${heading}>
+      ${compact ? "" : `<p class="excerpt">${escapeHtml(archiveExcerpt(post))}</p>`}
+    </div>
   </article>`;
 }
 
@@ -833,7 +831,7 @@ function blogBody() {
       <a class="text-link" href="/feed.xml">RSS ${icon('<circle cx="5" cy="19" r="1.4" fill="currentColor"/><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/>')}</a>
     </header>
     <div class="category-filters" role="group" aria-label="Filter by category">${categoryFilters()}</div>
-    <div class="post-list" data-infinite-list>${allPosts.map((post, index) => postCard(post, { priority: index === 0, hidden: index >= 8 })).join("\n")}</div>
+    <div class="post-list" data-infinite-list>${allPosts.map((post, index) => postCard(post, { priority: index === 0, hidden: index >= 9 })).join("\n")}</div>
     <div class="infinite-loader">
       <button class="load-more" type="button" data-load-more>Load more</button>
       <span class="scroll-sentinel" data-scroll-sentinel aria-hidden="true"></span>
@@ -858,11 +856,11 @@ function readNext(currentPost) {
   </aside>`;
 }
 
-function postMeta(post, month = "long") {
-  const parts = [`<time datetime="${isoDate(post)}">${formatDate(post, month)}</time>`];
+function postMeta(post) {
+  const parts = [`<time datetime="${isoDate(post)}">${formatDate(post)}</time>`];
   const inCategories = categoryLinks(post);
   if (inCategories) parts.push(inCategories);
-  return parts.join('<span aria-hidden="true"> · </span>');
+  return parts.join('<span aria-hidden="true"> / </span>');
 }
 
 function postBody(post) {
@@ -870,7 +868,7 @@ function postBody(post) {
     <article class="post-article">
       <header class="post-header">
         <h1>${escapeHtml(titleOf(post))}</h1>
-        <p class="post-meta"><a href="/" rel="author">Rivka Lipkovitz</a><span aria-hidden="true"> · </span>${postMeta(post)}</p>
+        <p class="post-meta"><a href="/" rel="author">Rivka Lipkovitz</a><span aria-hidden="true"> / </span>${postMeta(post)}</p>
       </header>
       <div class="prose">${markFirstImagePriority(cleanContent(editedPostContent(post)))}</div>
       <div class="post-end">
@@ -893,26 +891,23 @@ function homeBody(about) {
   if (!portrait || !socials || !research || !credit.includes("Photo Credit") || !paragraphs.length) {
     throw new Error("Check the home page layout against the edited about page.");
   }
-  const recent = allPosts.slice(0, 4).map(post => `
-    <li>
-      <a href="/${post.slug}/">
-        ${postThumbnail(post)}
-        <span class="recent-copy">
-          <span class="post-meta"><time datetime="${isoDate(post)}">${formatDate(post, "short")}</time> · <span>${recordCategories(post).map(c => escapeHtml(categoryLabel(c))).join(", ")}</span></span>
-          <span class="recent-title">${escapeHtml(titleOf(post))}</span>
-        </span>
-        ${NEXT}
-      </a>
-    </li>`).join("");
-
   return `<div class="home-shell">
     <section class="intro" aria-labelledby="greeting">
-      <h1 id="greeting">Hi, I’m <em>Rivka.</em></h1>
-      <div class="portrait">${portrait}</div>
       <div class="hello">
+        <h1 id="greeting">Hi, I’m <em>Rivka!<svg aria-hidden="true" viewBox="0 0 260 22" preserveAspectRatio="none"><path fill="currentColor" d="M3 14C61 1 182 -4 252 9q9 2 5 5c-85-10-172-5-249 5q-10 1-5-5ZM48 19Q132 5 218 13q5 1 1 2Q147 11 54 21Z"/></svg></em></h1>
         <p>${intro}</p>
         <p>${research}</p>
       </div>
+      <figure class="portrait">
+        <div class="print">${portrait}</div>
+        <svg aria-hidden="true" class="rays" viewBox="0 0 76 78" fill="currentColor">
+          <path d="M4 39Q2 39 2 35L11 4Q12-1 18 2Q22 3 19 9L8 37Q7 40 4 39ZM23 50Q19 47 23 43L50 16Q54 12 58 17Q61 20 57 24L27 49Q24 52 23 50ZM34 68Q32 65 37 63L69 54Q76 52 75 60Q74 63 70 63L38 70Q35 71 34 68Z"/>
+        </svg>
+        <svg aria-hidden="true" class="pointer" viewBox="0 0 168 106" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <path stroke-width="4.5" d="M9 85Q111 104 150 6"/>
+          <path stroke-width="4.8" d="M120 23q21-9 30-19 0 13 9 31"/>
+        </svg>
+      </figure>
       <div class="intro-actions">
         <details class="bio">
           <summary><span class="show-more">More about me</span><span class="show-less">Show less</span>${icon('<path d="m6 9 6 6 6-6"/>')}</summary>
@@ -921,24 +916,31 @@ function homeBody(about) {
         ${socials}
       </div>
     </section>
-    <div class="river">${CHARLES}</div>
     <section class="latest" aria-labelledby="latest-title">
       <div class="section-heading">
-        <h2 id="latest-title">Recent writing</h2>
+        <h2 id="latest-title">Latest writing</h2>
         <a class="text-link" href="/blog/">All posts ${NEXT}</a>
       </div>
-      <ul class="recent-list">${recent}</ul>
+      <div class="post-list">${allPosts.slice(0, 3).map(post => postCard(post, { compact: true })).join("")}</div>
     </section>
     <section id="games" aria-labelledby="games-title">
       <div class="section-heading"><h2 id="games-title">Games</h2></div>
       <div class="game-list">
         <a href="/updraft/">
-          <span>Updraft ${EXTERNAL}</span>
-          <small>Deliver mail across floating islands.</small>
+          <svg class="game-art" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 34 74 9 53 69 34 50l-12 9 3-18Z" fill="var(--bg)"/>
+            <path d="M25 41 74 9 32 48l-10 11M32 48l5 5M47 58 57 28M8 63l5-4m0 10 11-7m0 10 9-6"/>
+          </svg>
+          <span><strong>Updraft</strong>Deliver mail across floating islands.</span>${EXTERNAL}
         </a>
         <a href="https://rivka.me/mitsimulator/">
-          <span>MIT Simulator ${EXTERNAL}</span>
-          <small>Explore MIT’s campus in 3D.</small>
+          <svg class="game-art" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 20l22-10 22 10 22-10v51L51 71 29 61 7 71zM29 10v51m22-41v51" fill="var(--bg)"/>
+            <path d="m13 30 10-5m-10 10 10-5m34 23 11-5m-11 10 11-5"/>
+            <path d="M16 56c4-15 17-4 23-18s11 5 23-9" stroke-dasharray="3 5"/>
+            <path d="m57 22 9 9m-9 0 9-9"/>
+          </svg>
+          <span><strong>MIT Simulator</strong>Explore MIT’s campus in 3D.</span>${EXTERNAL}
         </a>
       </div>
     </section>
@@ -949,7 +951,7 @@ function homeBody(about) {
 function buildHome() {
   const about = pages.find((page) => page.slug === "about");
   const description = "MIT sophomore studying mathematics, computer science, and economics, interested in causal inference and currently researching applications of machine learning to econometrics.";
-  const sizes = "(max-width: 650px) 204px, 332px";
+  const sizes = "(max-width: 500px) 82vw, (max-width: 760px) 410px, (max-width: 1200px) 42vw, 490px";
   const body = markFirstImagePriority(homeBody(about), sizes);
   const extraHead = `<script type="application/ld+json">${jsonLd({
     "@context": "https://schema.org",
@@ -978,7 +980,7 @@ function buildBlog() {
     title: "Blog",
     description: "Writing by Rivka Lipkovitz on data science, causal inference, learning, and fencing.",
     body: blogBody(),
-    preload: preloadImageTag(featuredImage(allPosts[0]), "(max-width: 650px) 28vw, 200px"),
+    preload: preloadImageTag(featuredImage(allPosts[0]), "(max-width: 760px) 88vw, (max-width: 959px) 43vw, 360px"),
     bodyClass: "archive-page blog-page"
   }));
 }
@@ -1140,6 +1142,7 @@ function copyStatic() {
   ensureDir(path.join(OUTPUT, "assets"));
   fs.writeFileSync(path.join(OUTPUT, "assets", "styles.css"), minifyCss(fs.readFileSync(path.join(ROOT, "src", "static", "styles.css"), "utf8")));
   fs.copyFileSync(path.join(ROOT, "src", "static", "site.js"), path.join(OUTPUT, "assets", "site.js"));
+  fs.copyFileSync(path.join(ROOT, "src", "static", "paper.svg"), path.join(OUTPUT, "assets", "paper.svg"));
   const fonts = path.join(ROOT, "src", "static", "fonts");
   if (fs.existsSync(fonts)) fs.cpSync(fonts, path.join(OUTPUT, "assets", "fonts"), { recursive: true });
   const katex = path.join(ROOT, "src", "vendor", "katex");

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90">
+  <filter id="grain">
+    <feTurbulence baseFrequency=".63" numOctaves="3" stitchTiles="stitch"/>
+    <feColorMatrix type="saturate" values="0"/>
+  </filter>
+  <path d="M0 0H160V90H0Z" filter="url(#grain)" opacity=".28"/>
+</svg>

@@ -1,19 +1,46 @@
-function chart(title, rows) {
-  const colors = ["#344b8c", "#007b70"];
-  const height = 108 + rows.length * 94;
-  const label = rows.map(([name,n,a,b]) => name + " — full call " + a + " of " + n + ", correct side " + b + " of " + n).join(". ");
-  return `<figure><svg role="img" aria-label="${title}. ${label}" viewBox="0 0 560 ${height}" width="100%" style="display:block;height:auto" font-family="Arial,sans-serif" font-size="20" fill="#1b273c">
-  <rect width="560" height="${height}" fill="#f5f6fa" rx="14"/>
-  <text x="22" y="38" font-size="26" font-weight="bold">${title}</text>
-  <rect x="23" y="61" width="18" height="14" rx="3" fill="${colors[0]}"/><text x="50" y="76">Full call correct</text>
-  <rect x="232" y="61" width="18" height="14" rx="3" fill="${colors[1]}"/><text x="259" y="76">Correct side</text>
-  ${rows.map(([name,n,a,b],i) => `<g transform="translate(0 ${94+i*94})">
-  <path d="M22 0H538" stroke="#d7dce6"/>
-  <text x="22" y="40" font-weight="bold">${name}</text><text x="22" y="65" font-size="18" fill="#566177">${n} clips</text>
-  ${[a,b].map((v,j)=>`<g transform="translate(148 ${19+33*j})">
-  <rect width="303" height="21" rx="3" fill="#e1e5ef"/><rect width="${303*v/n}" height="21" rx="3" fill="${colors[j]}"/>
-  <text x="390" y="18" text-anchor="end" font-weight="bold" fill="${colors[j]}">${(100*v/n).toFixed(1)}%</text></g>`).join("")}</g>`).join("")}
-  </svg></figure>`;
+// First attempt per clip in referee_calls_120, grouped by site_difficulty
+// and observed_light_count. Each triple is [clips, full call correct, correct side].
+const calls = [
+  { difficulty: "Easy", one: [58, 56, 58], two: [14, 12, 12] },
+  { difficulty: "Medium", one: [10, 6, 10], two: [9, 7, 8] },
+  { difficulty: "Difficult", one: [12, 1, 11], two: [6, 1, 1] }
+];
+
+function total(...rows) {
+  return rows.reduce((a, b) => a.map((value, i) => value + b[i]));
+}
+
+function chart(groupBy) {
+  const byLights = groupBy === "lights";
+  const title = byLights ? "How often did <span style='white-space:nowrap'>GPT-6.3</span> get it right?" : "What about the harder calls?";
+  const lights = ["One light", "Two lights"];
+  const levels = calls.map(row => row.difficulty);
+  const labels = byLights ? ["Overall", ...lights] : levels;
+  const filters = byLights ? ["All", ...levels] : ["All", ...lights];
+  const subsets = byLights
+    ? [calls, ...calls.map(row => [row])].map(rows => {
+        const one = total(...rows.map(row => row.one));
+        const two = total(...rows.map(row => row.two));
+        return [total(one, two), one, two];
+      })
+    : [calls.map(row => total(row.one, row.two)), calls.map(row => row.one), calls.map(row => row.two)];
+  const buttons = (name, options) => `<div class="call-options" role="group" aria-label="${name}">${options.map((text, i) =>
+    `<button type="button" aria-pressed="${i === 0}">${text}</button>`).join("")}</div>`;
+  return `<figure class="call-chart" aria-labelledby="calls-${groupBy}" data-subsets="${JSON.stringify(subsets)}">
+    <h3 id="calls-${groupBy}">${title}</h3>
+    <div class="call-controls" hidden>
+      ${buttons(byLights ? "Filter by difficulty" : "Filter by number of lights", filters)}
+      ${buttons("Show results as", ["Percent", "Count"])}
+    </div>
+    <div class="call-key" aria-hidden="true"><span>Full call correct</span><span>Correct side</span></div>
+    <div aria-live="polite" aria-atomic="true">${subsets[0].map(([n, full, side], i) => `
+      <div class="call-row">
+        <div class="call-label"><strong>${labels[i]}</strong><span>${n} clips</span></div>
+        ${[full, side].map((v, j) => `<div class="call-bar" role="img" aria-label="${j ? "Correct side" : "Full call correct"}: ${v} of ${n}">
+          <div><i style="width:${100*v/n}%"></i></div><b>${(100*v/n).toFixed(1)}%</b>
+        </div>`).join("")}
+      </div>`).join("")}</div>
+  </figure>`;
 }
 
 export const posts = [{
@@ -21,37 +48,28 @@ export const posts = [{
   slug: "gpt-6-3-can-kinda-referee-foil-fencing",
   date: "2026-12-11T23:45:00Z",
   categories: [3],
+  _embedded: { "wp:featuredmedia": [{ source_url: "https://rivka.me/wp-content/uploads/2026/12/foil-referee.png" }] },
   replacements: [],
   title: { rendered: "GPT-6.3 Can (Kinda) Referee Foil Fencing" },
   excerpt: { rendered: "I had GPT-6.3 Astra take a foil refereeing test 20 times. How often did it get the call right? And how often did it get the right fencer for the wrong reason?" },
   content: { rendered: `
-<p>Yesterday, GPT-6.3 Astra came out, and I saw some pretty insane videos online of what people were doing with it. I quickly convinced myself that it really was that good by having it redo the graphics for my <a href="https://rivka.me/updraft/">fitness game</a> (I’ll probably write a separate post about that soon) and <a href="https://x.com/rivkalipko/status/2131530829511762120">make a cool visualization of my brain scan</a>.</p>
+<p>Yesterday, GPT-6.3 Astra came out, and I saw some pretty insane videos online of the things you could do with it. I was able to quickly confirm that it really was an amazing model by revamping the graphics for my <a href="https://rivka.me/updraft/">fitness game</a> (I’ll probably write a separate post about it soon) and <a href="https://x.com/rivkalipko/status/2131530829511762120">making a cool visualization of my brain scan</a>.</p>
 
-<p>One thing I found particularly interesting was how much better GPT-6.3 had gotten at working with video and audio. People were having it sync videos to music and even <a href="https://x.com/0xfflock/status/2131480775543644203">display the notes underneath a musical performance</a>.</p>
+<p>One thing I thought was particularly interesting was that GPT-6.3 was a huge upgrade in both video and audio processing. For example, people were able to have it synchronize videos to music or <a href="https://x.com/0xfflock/status/2131480775543644203">overlay notes underneath a musical performance</a>. So I was curious if maybe it could referee fencing.</p>
 
-<p>So naturally, I wanted to see if it could referee fencing.</p>
+<p>I had it use my browser to take the <a href="https://refereetest.quarte-riposte.com/">Quarte Riposte referee test</a> by <a href="https://www.reddit.com/user/venuswasaflytrap/">u/venuswasaflytrap</a> 20 times, for a total of 120 calls. Some videos appeared more than once in the sample, so I kept only the first attempt at each video and ended up with 109 calls. Overall, it did a lot better than I expected!</p>
 
-<p>I had it use my browser to take the <a href="https://refereetest.quarte-riposte.com/">Quarte Riposte referee test</a> by <a href="https://www.reddit.com/user/venuswasaflytrap/">u/venuswasaflytrap</a> 20 times, for a total of 120 calls. A few videos came up more than once, so I kept only its first attempt at each one. That left me with 109 calls.</p>
+${chart("lights")}
 
-<p>It did a lot better than I expected!</p>
+<p>It got 83/109 calls right, for an overall accuracy of 76.1%. And if we only consider whether it gave the point to the correct side, even if it made the wrong call, it had 91.7% accuracy. You might think that it only did well because a lot of the calls were one-light calls and therefore pretty easy. But it actually still did better than chance even when I restricted the sample to touches where both fencers got a light on. It gave the point to the correct side 21 out of 29 times (72.4%).</p>
 
-${chart("How often did GPT-6.3 get it right?", [["Overall",109,83,100],["One light",80,63,79],["Two lights",29,20,21]])}
+${chart("difficulty")}
 
-<p>It got 83 of the 109 calls completely right (76.1%). On another 17, it picked the right fencer but got the action wrong. So if all you care about is whether it picked the right side, it got 100 of 109 right (91.7%).</p>
+<p>It unsurprisingly did very well on the easy calls, getting 94.4% of the full calls correct and the correct side 97.2% of the time. It also did pretty well at getting the correct side on the medium calls (18 out of 19). But on the hard calls, it did substantially worse, getting the full call wrong 16 out of 18 times. It got the correct side 66.7% of the time, which, with only 18 calls, isn’t statistically distinguishable from chance (50%).</p>
 
-<p>Now, you might be thinking that a lot of these are one-light calls, so of course it got the side right. And you’d be right. It only missed one of those. But even when both fencers got a light, it still picked the right side 21 out of 29 times (72.4%), which is better than you’d expect from flipping a coin.</p>
+<p>Since these difficulty ratings are assigned by humans, this suggests that AI struggles with a lot of the same things humans do. I think this is interesting because in a lot of other domains, AI is really good at things humans are bad at, yet really bad at things humans are good at.</p>
 
-${chart("What about the harder calls?", [["Easy",72,68,70],["Medium",19,13,18],["Difficult",18,2,12]])}
+<p>I manually watched a few of the videos it got wrong, and for some of them I honestly have no clue how it screwed up. But one pattern I noticed was that it often got the call wrong when audio was important for distinguishing between two actions. I actually noticed this partway through the test and asked it whether it could hear the audio from the website, and it said no. However, even when I uploaded one of the videos directly to GPT-6.3 (so it could hear the audio), it still got it wrong. So I think we humans still have an advantage when it comes to distinguishing the sound of blade contact from all the ambient noise.</p>
 
-<p>Unsurprisingly, it did really well on the easy calls, getting the full call right 94.4% of the time and the side right 97.2% of the time. Even on the medium calls, it only got the side wrong once.</p>
-
-<p>On the difficult calls, though, it got the full call right just 2 out of 18 times. It still picked the right side 12 times (66.7%), but with only 18 calls, that’s not statistically distinguishable from guessing.</p>
-
-<p>I think it’s interesting that, at least in fencing, the things humans find hard seem to be the things AI finds hard too. In a lot of other domains, AI is really good at things humans are bad at and really bad at things humans are good at.</p>
-
-<p>I went back and watched a few of the videos it got wrong, and for some of them I honestly have no clue how it screwed up. But one pattern I noticed was that it often struggled when I was relying on sound to tell two actions apart.</p>
-
-<p>I actually noticed this partway through the test and asked it if it could hear the audio on the website. It said no. So I uploaded one of those videos directly to GPT-6.3, audio and all. It still got the call wrong. I’d be curious to see how much better it would do with audio on the whole test. My guess is that we humans still have an edge when it comes to picking out the sound of blade contact over all the other noise in a fencing venue.</p>
-
-<p>Anyway, it’s pretty cool that AI has gotten to the point where it can (kinda) referee foil fencing. I’m also happy to be posting again (it’s been such a long time)! If you want to poke around, you can find the <a href="https://docs.google.com/spreadsheets/d/1VzYjT-YG8xRkD_7yjU_AlUwQm4r5GlN6eL0H1nbF42g/edit?usp=sharing">raw data here</a>.</p>` }
+<p>Anyway, it’s interesting to see that AI has advanced so much that it can (kinda) referee foil fencing. I’m also happy to be posting again (it’s been such a long time)! If you’re interested in exploring more, you can see the <a href="https://docs.google.com/spreadsheets/d/1VzYjT-YG8xRkD_7yjU_AlUwQm4r5GlN6eL0H1nbF42g/edit?usp=sharing">raw data here</a>.</p>` }
 }];

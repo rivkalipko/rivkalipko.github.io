@@ -476,50 +476,9 @@ button { cursor: pointer; }
 @media (hover: hover) {
   .portrait:hover .print { transform: rotate(1.1deg) translateY(-4px); }
 }
-.intro-actions {
-  display: grid;
-  --button-width: 186px;
-  grid-template-columns: var(--button-width) 1fr;
-  align-items: start;
-  column-gap: clamp(14px, 2vw, 28px);
-  padding: 30px 0 16px;
-}
-.bio { grid-area: 1 / 1 / 2 / -1; }
-.bio summary {
-  width: var(--button-width);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding-inline: 10px;
-  min-height: 50px;
-  font-size: 16px;
-  line-height: 1.2;
-  font-weight: 600;
-  color: var(--accent-contrast);
-  background: var(--accent);
-  border-radius: 100px;
-  cursor: pointer;
-  list-style: none;
-  transition: box-shadow 200ms var(--ease), transform 200ms var(--ease);
-}
-.bio summary:hover { box-shadow: 0 5px 15px var(--accent-soft); transform: translateY(-2px); }
-.bio summary::-webkit-details-marker,
-.bio:not([open]) .show-less, .bio[open] .show-more { display: none; }
-.bio summary svg { width: 18px; transition: transform 180ms var(--ease); }
-.bio[open] summary svg { transform: rotate(180deg); }
-.bio-copy {
-  padding-top: 28px;
-  font-size: 17px;
-  line-height: 1.65;
-  color: var(--muted);
-}
-.bio-copy p { margin-bottom: 1em; }
-.bio-copy p:last-child { margin-bottom: 0; }
-.intro:has(.bio[open]) .portrait { align-self: start; }
-.intro:has(.bio[open]) .pointer { visibility: hidden; }
+.intro-actions { padding: 20px 0 12px; }
 .wp-block-social-links {
-  grid-area: 1 / 2;
+  gap: 6px;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -1374,8 +1333,6 @@ html.no-js .blog-page .load-more { display: none; }
 @media (max-width: 959px) {
   :root { --rhythm: 44px; --header-height: 75px; --body-size: 17px; }
   .intro { grid-template-columns: 54% 42%; padding-block: 56px 68px; }
-  .intro-actions { --button-width: 166px; column-gap: 12px; padding-top: 24px; }
-  .bio summary { gap: 8px; font-size: 15px; min-height: 46px; }
   .wp-block-social-links { margin-top: 1px; }
   .wp-social-link a { width: 33px; }
   .wp-social-link svg { width: 23px; height: 23px; }
@@ -1447,9 +1404,6 @@ html.no-js .blog-page .load-more { display: none; }
   .main-nav > a { font-size: 14px; padding-inline: 6px; }
   .main-nav > a::after { inset-inline: 7px; }
   .icon-button { width: 34px; }
-  .intro-actions { width: 100%; --button-width: 154px; }
-  .wp-block-social-links { justify-content: space-between; }
-  .bio summary { gap: 6px; font-size: 14px; }
   .wp-social-link a { width: 30px; }
   .hello p { font-size: 17px; }
   .section-heading h2 { font-size: 34px; }
@@ -1457,8 +1411,6 @@ html.no-js .blog-page .load-more { display: none; }
   .game-list h3 { margin-top: 16px; }
 }
 @media (max-width: 364px) {
-  .intro-actions { display: flex; flex-direction: column; gap: 12px; }
-  .wp-block-social-links { grid-area: auto; gap: 6px; }
   .brand { font-size: 18px; }
   .main-nav > a { padding-inline: 4px; }
   .icon-button { width: 32px; }

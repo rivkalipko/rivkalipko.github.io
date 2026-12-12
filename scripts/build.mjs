@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ARTICLE_EDITS, GLOSSARY_EDITS, PAGE_EDITS } from "../source/editorial-edits.mjs";
+import { ARTICLE_EDITS, GLOSSARY_EDITS, HOME_BIO } from "../source/editorial-edits.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE = path.join(ROOT, "source", "wordpress");
@@ -28,7 +28,6 @@ const allPosts = [...uniquePosts.values()].sort((a, b) => new Date(b.date_gmt ||
 const categoryById = new Map(categories.map((category) => [category.id, category]));
 const articleEditsBySlug = new Map(ARTICLE_EDITS.map((entry) => [entry.slug, entry]));
 for (const post of posts) articleEditsBySlug.set(post.slug, post);
-const pageEditsBySlug = new Map(PAGE_EDITS.map((entry) => [entry.slug, entry.replacements]));
 const articleSlugs = new Set(allPosts.map((post) => post.slug));
 const missingEditorialReviews = allPosts.filter((post) => !articleEditsBySlug.has(post.slug));
 const orphanedEditorialReviews = ARTICLE_EDITS.filter((entry) => !articleSlugs.has(entry.slug));
@@ -533,10 +532,6 @@ function editedPostContent(post) {
   return applyValidatedReplacements(post.content.rendered, articleEditsBySlug.get(post.slug).replacements, post.slug);
 }
 
-function editedPageContent(page) {
-  return applyValidatedReplacements(page.content.rendered, pageEditsBySlug.get(page.slug), page.slug);
-}
-
 // KaTeX is three CDN requests, so only the articles that actually carry math pay for it.
 function hasMath(html) {
   return /\\\(|\\\[/.test(html);
@@ -897,22 +892,20 @@ function postBody(post) {
 }
 
 function homeBody(about) {
-  // Retain the edited bio, social profiles and photo from the original about page.
-  const html = cleanContent(editedPageContent(about));
+  // Retain the social profiles, photo and credit from the original about page.
+  const html = cleanContent(about.content.rendered);
   const portrait = html.match(/<img\b[^>]*>/)?.[0];
   const socials = html.match(/<ul class="wp-block-social-links[\s\S]*?<\/ul>/)?.[0];
   const paragraphs = [...html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)].map(match => match[1]);
   const credit = stripHtml(paragraphs.pop());
-  const [, intro, research] = paragraphs.shift()?.match(/^(.+?\.) (.+)$/) || [];
-  if (!portrait || !socials || !research || !credit.includes("Photo Credit") || !paragraphs.length) {
+  if (!portrait || !socials || !credit.includes("Photo Credit")) {
     throw new Error("Check the home page layout against the edited about page.");
   }
   return `<div class="home-shell">
     <section class="intro" aria-labelledby="greeting">
       <div class="hello">
         <h1 id="greeting">Hi, I’m <em>Rivka!<svg aria-hidden="true" viewBox="0 0 260 22" preserveAspectRatio="none"><path fill="currentColor" d="M3 14C61 1 182 -4 252 9q9 2 5 5c-85-10-172-5-249 5q-10 1-5-5ZM48 19Q132 5 218 13q5 1 1 2Q147 11 54 21Z"/></svg></em></h1>
-        <p>${intro}</p>
-        <p>${research}</p>
+        ${HOME_BIO.map(copy => `<p>${copy}</p>`).join("\n        ")}
       </div>
       <figure class="portrait">
         <div class="print">${portrait}</div>
@@ -925,10 +918,6 @@ function homeBody(about) {
         </svg>
       </figure>
       <div class="intro-actions">
-        <details class="bio">
-          <summary><span class="show-more">More about me</span><span class="show-less">Show less</span>${icon('<path d="m6 9 6 6 6-6"/>')}</summary>
-          <div class="bio-copy">${paragraphs.map(copy => `<p>${copy}</p>`).join("")}</div>
-        </details>
         ${socials}
       </div>
     </section>
@@ -945,7 +934,7 @@ function homeBody(about) {
 
 function buildHome() {
   const about = pages.find((page) => page.slug === "about");
-  const description = "MIT sophomore studying mathematics, computer science, and economics, interested in causal inference and currently researching applications of machine learning to econometrics.";
+  const description = "MIT sophomore studying mathematics, computer science, and economics. I research machine learning in econometrics and how employment shocks affect mortality.";
   const sizes = "(max-width: 500px) 72vw, (max-width: 760px) 347px, (max-width: 1200px) 34vw, 450px";
   const body = markFirstImagePriority(homeBody(about), sizes);
   const extraHead = `<script type="application/ld+json">${jsonLd({

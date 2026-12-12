@@ -15,7 +15,8 @@ const STYLES_CSS = minifyCss(fs.readFileSync(path.join(ROOT, "src", "static", "s
 const SCRIPT_HREF = `/assets/site.js?${Math.trunc(fs.statSync(path.join(ROOT, "src", "static", "site.js")).mtimeMs)}`;
 
 const readJson = (name) => JSON.parse(fs.readFileSync(path.join(SOURCE, name), "utf8"));
-const generalPosts = readJson("posts.json");
+import { posts } from "./posts.mjs";
+const generalPosts = [...posts, ...readJson("posts.json")];
 const stsPosts = readJson("sts-posts.json");
 const pages = readJson("pages.json");
 const categories = readJson("categories.json");
@@ -26,6 +27,7 @@ for (const post of [...generalPosts, ...stsPosts]) uniquePosts.set(post.id, post
 const allPosts = [...uniquePosts.values()].sort((a, b) => new Date(b.date_gmt || b.date) - new Date(a.date_gmt || a.date));
 const categoryById = new Map(categories.map((category) => [category.id, category]));
 const articleEditsBySlug = new Map(ARTICLE_EDITS.map((entry) => [entry.slug, entry.replacements]));
+for (const post of posts) articleEditsBySlug.set(post.slug, post.replacements);
 const pageEditsBySlug = new Map(PAGE_EDITS.map((entry) => [entry.slug, entry.replacements]));
 const articleSlugs = new Set(allPosts.map((post) => post.slug));
 const missingEditorialReviews = allPosts.filter((post) => !articleEditsBySlug.has(post.slug));

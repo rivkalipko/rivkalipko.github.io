@@ -13,16 +13,20 @@
     document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue("--bg").trim();
   }
 
-  if (document.querySelector("#games")) {
-    const homeLink = document.querySelector('.main-nav a[href="/"]');
-    const gamesLink = document.querySelector('.main-nav a[href="/#games"]');
-    function syncSection() {
-      const atGames = location.hash === "#games";
-      (atGames ? homeLink : gamesLink).removeAttribute("aria-current");
-      (atGames ? gamesLink : homeLink).setAttribute("aria-current", atGames ? "location" : "page");
+  // Warm only the destination document on intent. Navigation stays native.
+  if (!navigator.connection?.saveData) {
+    for (const link of document.querySelectorAll(".main-nav a:not([aria-current])")) {
+      const prefetch = () => {
+        const hint = document.createElement("link");
+        hint.rel = "prefetch";
+        hint.href = link.href;
+        document.head.append(hint);
+        link.removeEventListener("pointerenter", prefetch);
+        link.removeEventListener("focus", prefetch);
+      };
+      link.addEventListener("pointerenter", prefetch);
+      link.addEventListener("focus", prefetch);
     }
-    syncSection();
-    addEventListener("hashchange", syncSection);
   }
 
   themeButton?.addEventListener("click", () => {

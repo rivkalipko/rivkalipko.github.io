@@ -521,7 +521,7 @@ button { cursor: pointer; }
 .wp-social-link a:hover { color: var(--accent); opacity: 1; transform: translateY(-2px); }
 .wp-social-link svg { fill: currentColor; width: 25px; height: 25px; }
 
-.latest, #games { padding-top: 38px; border-top: 1px solid var(--border); }
+.latest { padding-top: 38px; border-top: 1px solid var(--border); }
 .section-heading { margin-bottom: 20px; }
 .section-heading h2 { margin: 0; font-size: clamp(36px, 3.5vw, 48px); line-height: 1.1; }
 .text-link {
@@ -534,28 +534,32 @@ button { cursor: pointer; }
 }
 .text-link svg { width: 20px; transition: translate 180ms var(--ease); }
 .section-heading .text-link:hover .next { translate: 4px; }
-#games { margin-top: 60px; }
-.game-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 28px; }
-.game-list a {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  color: var(--muted);
-  line-height: 1.45;
-  font-size: 16px;
-  padding: 12px 0;
-}
-.game-list strong {
+
+/* Games */
+.game-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 36px 28px; }
+.game-list a { display: block; color: var(--muted); font-size: 17px; line-height: 1.5; }
+.game-list a:hover { opacity: 1; }
+.game-art {
+  width: 100%;
   display: block;
-  font: 540 29px/1.25 var(--display);
-  letter-spacing: -0.03em;
-  color: var(--text);
+  border-radius: var(--radius-lg);
+  color: var(--accent);
+  background: color-mix(in srgb, currentColor 10%, var(--bg));
 }
-.game-list a:hover strong { color: var(--accent); }
-.game-list svg:last-child { margin-inline-start: auto; color: var(--accent); flex-shrink: 0; }
-.game-art { width: 76px; color: var(--accent); flex-shrink: 0; }
 .game-list a:nth-child(2) .game-art { color: #ae4634; }
 [data-theme="dark"] .game-list a:nth-child(2) .game-art { color: #ff998b; }
+.game-list h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text);
+  font-size: clamp(28px, 3vw, 36px);
+  margin: 22px 0 7px;
+}
+.game-list h2 svg { color: var(--accent); width: 24px; transition: translate 160ms var(--ease); }
+.game-list a:is(:hover, :focus-visible) h2 { color: var(--accent); }
+.game-list a:is(:hover, :focus-visible) h2 svg { translate: 2px -2px; }
+
 .credit { margin-top: 60px; color: var(--faint); font-size: 13px; }
 .home-page .site-footer { margin-top: 18px; }
 
@@ -1318,10 +1322,7 @@ html.no-js .blog-page .load-more { display: none; }
   .archive-shell .post-list { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .post-meta { font-size: 13px; }
 
-  .game-list a { gap: 12px; }
   .pointer { width: 24%; left: -18%; bottom: -10%; }
-  .game-art { width: 58px; }
-  .game-list strong { font-size: 25px; }
 }
 @media (min-width: 761px) and (max-width: 1000px) {
   .latest .post-meta a { display: block; }
@@ -1357,10 +1358,8 @@ html.no-js .blog-page .load-more { display: none; }
   .rays { width: 15%; right: -12%; top: -9%; }
   .pointer { width: 24%; left: -15%; bottom: -10%; }
   .intro-actions { grid-row: 2; width: 100%; }
-  .latest, #games { padding-top: 32px; }
+  .latest { padding-top: 32px; }
   .post-list, .archive-shell .post-list, .game-list { grid-template-columns: 1fr; }
-  .game-list { gap: 14px; }
-  .game-list a { padding-block: 6px; }
   .section-heading { margin-bottom: 20px; }
   .post-card-body { padding-top: 15px; }
 
@@ -1393,7 +1392,8 @@ html.no-js .blog-page .load-more { display: none; }
   .wp-social-link a { width: 30px; }
   .hello p { font-size: 17px; }
   .section-heading h2 { font-size: 34px; }
-  .game-list a { font-size: 14px; }
+  .game-list a { font-size: 16px; }
+  .game-list h2 { margin-top: 16px; }
 }
 @media (max-width: 364px) {
   .intro-actions { display: flex; flex-direction: column; gap: 12px; }

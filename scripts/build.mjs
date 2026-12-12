@@ -974,10 +974,44 @@ function buildProjects() {
     <header class="archive-header">
       <h1>Projects</h1>
       <nav class="project-nav" aria-label="Project sections">
-        <a href="#games">Games ${NEXT}</a>
         <a href="#research">Research ${NEXT}</a>
+        <a href="#games">Games ${NEXT}</a>
       </nav>
     </header>
+    <section id="research" aria-labelledby="research-title">
+      <h2 id="research-title">Research</h2>
+      <div class="research-list">
+        <article>
+          <div class="project-note">Research &amp; Politics <span>2025</span></div>
+          <div>
+            <h3>Strict voter ID laws and turnout</h3>
+            <p>Do strict voter ID laws keep people from voting? I looked at how the answer depends on the type of election and when the law took effect.</p>
+            <div class="project-links">
+              <a href="https://doi.org/10.1177/20531680251401762">Paper ${EXTERNAL}</a>
+              <a href="/when-voter-id-laws-decrease-turnout-and-when-they-dont/">Blog post ${NEXT}</a>
+            </div>
+          </div>
+        </article>
+        <article>
+          <div class="project-note">Wharton Sports Analytics Journal <span>2024</span></div>
+          <div>
+            <h3>Referee bias in USA Fencing</h3>
+            <p>Are you more likely to win if the referee is from your region or has refereed your bouts before? I used Division I fencing results to test both ideas.</p>
+            <div class="project-links">
+              <a href="https://wsb.wharton.upenn.edu/examining-regional-and-familiarity-bias-of-referees-in-usa-fencing-division-i-bouts/">Paper ${EXTERNAL}</a>
+              <a href="/a-statistical-stab-at-referee-bias/">Blog post ${NEXT}</a>
+            </div>
+          </div>
+        </article>
+        <article>
+          <div class="project-note">Causal inference <span>2024–2025</span></div>
+          <div>
+            <h3>Difference-in-differences tools in R</h3>
+            <p>While working with Yiqing Xu, I built an R package for factorial difference-in-differences and added confidence intervals, cumulative effects, sensitivity analyses, and plots to <code>fect</code>.</p>
+          </div>
+        </article>
+      </div>
+    </section>
     <section id="games" aria-labelledby="games-title">
       <h2 id="games-title">Games</h2>
       <div class="game-list">
@@ -1019,51 +1053,10 @@ function buildProjects() {
         </a>
       </div>
     </section>
-    <section id="research" aria-labelledby="research-title">
-      <h2 id="research-title">Research</h2>
-      <div class="research-list">
-        <article>
-          <div class="project-note">Research &amp; Politics <span>2025</span></div>
-          <div>
-            <h3>Strict voter ID laws and turnout</h3>
-            <p>Do strict voter ID laws keep people from voting? I looked at how the answer depends on the type of election and when the law took effect.</p>
-            <div class="project-links">
-              <a href="https://doi.org/10.1177/20531680251401762">Paper ${EXTERNAL}</a>
-              <a href="/when-voter-id-laws-decrease-turnout-and-when-they-dont/">Blog post ${NEXT}</a>
-            </div>
-          </div>
-        </article>
-        <article>
-          <div class="project-note">Wharton Sports Analytics Journal <span>2024</span></div>
-          <div>
-            <h3>Referee bias in USA Fencing</h3>
-            <p>Are you more likely to win if the referee is from your region or has refereed your bouts before? I used Division I fencing results to test both ideas.</p>
-            <div class="project-links">
-              <a href="https://wsb.wharton.upenn.edu/examining-regional-and-familiarity-bias-of-referees-in-usa-fencing-division-i-bouts/">Paper ${EXTERNAL}</a>
-              <a href="/a-statistical-stab-at-referee-bias/">Blog post ${NEXT}</a>
-            </div>
-          </div>
-        </article>
-        <article>
-          <div class="project-note">Public economics <span>In progress</span></div>
-          <div>
-            <h3>Employment shocks and mortality</h3>
-            <p>I’m working with Amy Finkelstein to see whether employment shocks affect mortality differently for workers in manufacturing and workers in other industries.</p>
-          </div>
-        </article>
-        <article>
-          <div class="project-note">Causal inference <span>2024–2025</span></div>
-          <div>
-            <h3>Difference-in-differences tools in R</h3>
-            <p>While working with Yiqing Xu, I built an R package for factorial difference-in-differences and added confidence intervals, cumulative effects, sensitivity analyses, and plots to <code>fect</code>.</p>
-          </div>
-        </article>
-      </div>
-    </section>
   </div>`;
   writeRoute(route, layout({
     route, title: "Projects", body, bodyClass: "projects-page",
-    description: "Games and research by Rivka Lipkovitz, including Updraft, MIT Simulator, and studies of voter turnout, fencing, and causal inference."
+    description: "Research by Rivka Lipkovitz on voter turnout, fencing, and causal inference, plus two browser games, Updraft and MIT Simulator."
   }));
 }
 

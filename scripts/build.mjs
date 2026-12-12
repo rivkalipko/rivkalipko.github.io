@@ -26,8 +26,8 @@ const uniquePosts = new Map();
 for (const post of [...generalPosts, ...stsPosts]) uniquePosts.set(post.id, post);
 const allPosts = [...uniquePosts.values()].sort((a, b) => new Date(b.date_gmt || b.date) - new Date(a.date_gmt || a.date));
 const categoryById = new Map(categories.map((category) => [category.id, category]));
-const articleEditsBySlug = new Map(ARTICLE_EDITS.map((entry) => [entry.slug, entry.replacements]));
-for (const post of posts) articleEditsBySlug.set(post.slug, post.replacements);
+const articleEditsBySlug = new Map(ARTICLE_EDITS.map((entry) => [entry.slug, entry]));
+for (const post of posts) articleEditsBySlug.set(post.slug, post);
 const pageEditsBySlug = new Map(PAGE_EDITS.map((entry) => [entry.slug, entry.replacements]));
 const articleSlugs = new Set(allPosts.map((post) => post.slug));
 const missingEditorialReviews = allPosts.filter((post) => !articleEditsBySlug.has(post.slug));
@@ -530,7 +530,7 @@ function applyValidatedReplacements(value, replacements, label) {
 }
 
 function editedPostContent(post) {
-  return applyValidatedReplacements(post.content.rendered, articleEditsBySlug.get(post.slug), post.slug);
+  return applyValidatedReplacements(post.content.rendered, articleEditsBySlug.get(post.slug).replacements, post.slug);
 }
 
 function editedPageContent(page) {
@@ -770,9 +770,9 @@ function categoryLinks(post) {
 }
 
 function archiveExcerpt(post) {
-  // Keep short greetings with the following sentence and let the author's punctuation end the preview.
-  const opening = descriptionOf(post, 32);
-  return opening.match(/^.{50,}?[.!?][”"]?(?=\s|$)/u)?.[0] || opening;
+  const summary = articleEditsBySlug.get(post.slug).summary?.trim();
+  if (!summary) throw new Error(`Missing post summary for ${post.slug}`);
+  return summary;
 }
 
 function postThumbnail(post, priority = false) {

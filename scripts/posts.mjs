@@ -41,6 +41,7 @@ export const posts = [{
   _embedded: { "wp:featuredmedia": [{ source_url: "https://rivka.me/wp-content/uploads/2026/12/foil-referee.png" }] },
   replacements: [],
   title: { rendered: "GPT-6.3 Can (Kinda) Referee Foil Fencing" },
+  summary: "I had GPT-6.3 Astra take a foil refereeing test 20 times.",
   excerpt: { rendered: "I had GPT-6.3 Astra take a foil refereeing test 20 times. How often did it get the call right? And how often did it get the right fencer for the wrong reason?" },
   content: { rendered: `
 <p>Yesterday, GPT-6.3 Astra came out, and I saw some pretty insane videos online of the things you could do with it. I was able to quickly confirm that it really was an amazing model by revamping the graphics for my <a href="https://rivka.me/updraft/">fitness game</a> (I’ll probably write a separate post about it soon) and <a href="https://x.com/rivkalipko/status/2131530829511762120">making a cool visualization of my brain scan</a>.</p>

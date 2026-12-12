@@ -985,10 +985,17 @@ function buildProjects() {
           <div class="project-note">Research &amp; Politics <span>2025</span></div>
           <div>
             <h3>Strict voter ID laws and turnout</h3>
-            <p>Do strict voter ID laws keep people from voting? I looked at how the answer depends on the type of election and when the law took effect.</p>
+            <p>Do strict voter ID laws keep people from voting? I looked at how the answer depends on the type of election and when the law took effect. This project placed fifth in the 2025 Regeneron Science Talent Search.</p>
             <div class="project-links">
               <a href="https://doi.org/10.1177/20531680251401762">Paper ${EXTERNAL}</a>
               <a href="/when-voter-id-laws-decrease-turnout-and-when-they-dont/">Blog post ${NEXT}</a>
+              <a href="https://www.societyforscience.org/regeneron-sts/2025-student-finalists/rivka-lipkovitz/">Regeneron STS project ${EXTERNAL}</a>
+            </div>
+            <div class="project-press">
+              <span>Coverage</span>
+              <a href="https://www.forbes.com/sites/kevinanderton/2025/09/16/18-year-old-proves-voter-id-laws-cut-turnout-wins-science-award/">Forbes</a>
+              <a href="https://www.nytimes.com/2026/04/25/opinion/elon-musk-donald-trump-influence.html">The New York Times</a>
+              <a href="https://nypost.com/2026/08/17/opinion/proposition-39-the-voter-id-proposal-is-plain-common-sense/">New York Post</a>
             </div>
           </div>
         </article>

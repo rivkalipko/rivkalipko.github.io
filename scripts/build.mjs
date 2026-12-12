@@ -692,7 +692,7 @@ function header(route) {
         <nav class="main-nav" aria-label="Primary navigation">
           <a href="/"${route === "/" ? ' aria-current="page"' : ""}>Home</a>
           <a href="/blog/"${route === "/blog/" ? ' aria-current="page"' : ""}>Blog</a>
-          <a href="/games/"${route === "/games/" ? ' aria-current="page"' : ""}>Games</a>
+          <a href="/projects/"${route === "/projects/" ? ' aria-current="page"' : ""}>Projects</a>
           <span class="nav-divider" aria-hidden="true"></span>
           <button class="icon-button" id="search-open" type="button" aria-label="Search" aria-haspopup="dialog">${SEARCH_ICON}</button>
           <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch color theme">${MOON}${SUN}</button>
@@ -752,7 +752,7 @@ function layout({ route, title, description, body, image = "", type = "website",
   <meta name="twitter:description" content="${escapeHtml(description)}">
   <meta name="twitter:image" content="${socialImage}">${articleMeta}
   <script>document.documentElement.classList.replace("no-js","js");try{document.documentElement.dataset.theme=localStorage.getItem("theme")||"light"}catch(e){}</script>
-  ${route === "/" ? `<script>if(location.hash==="#games")location.replace("/games/"+location.search)</script>` : ""}
+  ${route === "/" ? `<script>if(location.hash==="#games")location.replace("/projects/"+location.search+"#games")</script>` : ""}
   ${GA_HEAD}
   ${extraHead}
 </head>
@@ -968,52 +968,102 @@ function buildHome() {
   }));
 }
 
-function buildGames() {
-  const route = "/games/";
-  const body = `<section class="archive-shell">
-    <header class="archive-header"><h1>Games</h1></header>
-    <div class="game-list">
-      <a href="/updraft/">
-        <svg class="game-art" aria-hidden="true" viewBox="0 0 540 275" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
-          <g stroke-width="2" opacity=".5">
-            <path d="M-5 91h121q0-20-21-18c-3-31-53-34-59 0q-23-4-25 18M399 213h159m-26 0a22 22 0 0 0-28-21c-5-46-66-38-66 1q-27-5-28 20M412 228h38M62 106h27"/>
-            <path d="M455 45v24m-12-12h24M125 140v14m-7-7h14M355 202v16m-8-8h16"/>
-          </g>
-          <path d="M-5 201C93 164 106 271 160 232c43-32-25-64-29-20-3 39 56 23 104-42" stroke-dasharray="6 9"/>
-          <g fill="var(--bg)" stroke-width="4">
-            <path d="M172 113 376 44l-68 176-55-55-42 28 10-58Z"/>
-            <path d="M221 135 376 44 244 156l-33 37Z" fill="currentColor" fill-opacity=".18"/>
-            <path d="m244 156 9 9M286 197l48-89m-58 80 21-36"/>
-          </g>
-          <path d="m363 143 22-20m-30 47 49-43m-40 50 19-16M182 135l-15 7"/>
-        </svg>
-        <h2>Updraft ${EXTERNAL}</h2>
-        <p>Deliver mail across floating islands. Play with your keyboard, swipes, or body movements.</p>
-      </a>
-      <a href="https://rivka.me/mitsimulator/">
-        <svg class="game-art" aria-hidden="true" viewBox="0 0 540 275" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
-          <g opacity=".42" stroke-width="2">
-            <path d="M-5 183 79 157l23-46 55-23 91 13 114-27 85 59 100-46M-5 207l97-30 27-50 52-17 73 15 114-27 85 59 100-46"/>
-            <path d="m-4 103 50 29 41-79 52 27 44-84m235 288 22-62 107-30M-5 66l40 22 51-94m354 5-15 49 37 12 22-65M64 282l20-57 106-32m256 87 13-39 94-27"/>
-          </g>
-          <g transform="rotate(-7 270 138)" stroke-width="4">
-            <path d="M177 75 239 48l62 27 62-27v151l-62 27-62-27-62 27z" fill="var(--bg)"/>
-            <path d="M239 48v151l62 27V75Z" fill="currentColor" fill-opacity=".14"/>
-            <path d="m195 94 25-11m-25 25 25-11m100 86 26-12m-26 25 26-12" stroke-width="3"/>
-            <path d="M199 182c32-77 56 15 78-44s36 7 58-32" stroke-dasharray="5 9"/>
-            <circle cx="199" cy="182" r="5" fill="currentColor"/>
-            <path d="m324 85 21 21m0-21-21 21" stroke-width="6"/>
-          </g>
-          <path d="m137 115-23-7m27-8-17-19m28 8-4-20m253 88 20-9m-19 25 29 4m-33 9 16 15"/>
-        </svg>
-        <h2>MIT Simulator ${EXTERNAL}</h2>
-        <p>Explore MIT’s campus in 3D.</p>
-      </a>
-    </div>
-  </section>`;
+function buildProjects() {
+  const route = "/projects/";
+  const body = `<div class="archive-shell">
+    <header class="archive-header">
+      <h1>Projects</h1>
+      <nav class="project-nav" aria-label="Project sections">
+        <a href="#games">Games ${NEXT}</a>
+        <a href="#research">Research ${NEXT}</a>
+      </nav>
+    </header>
+    <section id="games" aria-labelledby="games-title">
+      <h2 id="games-title">Games</h2>
+      <div class="game-list">
+        <a href="/updraft/">
+          <svg class="game-art" aria-hidden="true" viewBox="0 0 540 275" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+            <g stroke-width="2" opacity=".5">
+              <path d="M-5 91h121q0-20-21-18c-3-31-53-34-59 0q-23-4-25 18M399 213h159m-26 0a22 22 0 0 0-28-21c-5-46-66-38-66 1q-27-5-28 20M412 228h38M62 106h27"/>
+              <path d="M455 45v24m-12-12h24M125 140v14m-7-7h14M355 202v16m-8-8h16"/>
+            </g>
+            <path d="M-5 201C93 164 106 271 160 232c43-32-25-64-29-20-3 39 56 23 104-42" stroke-dasharray="6 9"/>
+            <g fill="var(--bg)" stroke-width="4">
+              <path d="M172 113 376 44l-68 176-55-55-42 28 10-58Z"/>
+              <path d="M221 135 376 44 244 156l-33 37Z" fill="currentColor" fill-opacity=".18"/>
+              <path d="m244 156 9 9M286 197l48-89m-58 80 21-36"/>
+            </g>
+            <path d="m363 143 22-20m-30 47 49-43m-40 50 19-16M182 135l-15 7"/>
+          </svg>
+          <h3>Updraft ${EXTERNAL}</h3>
+          <p>Deliver mail across floating islands. Play with your keyboard, swipes, or body movements.</p>
+        </a>
+        <a href="https://rivka.me/mitsimulator/">
+          <svg class="game-art" aria-hidden="true" viewBox="0 0 540 275" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+            <g opacity=".42" stroke-width="2">
+              <path d="M-5 183 79 157l23-46 55-23 91 13 114-27 85 59 100-46M-5 207l97-30 27-50 52-17 73 15 114-27 85 59 100-46"/>
+              <path d="m-4 103 50 29 41-79 52 27 44-84m235 288 22-62 107-30M-5 66l40 22 51-94m354 5-15 49 37 12 22-65M64 282l20-57 106-32m256 87 13-39 94-27"/>
+            </g>
+            <g transform="rotate(-7 270 138)" stroke-width="4">
+              <path d="M177 75 239 48l62 27 62-27v151l-62 27-62-27-62 27z" fill="var(--bg)"/>
+              <path d="M239 48v151l62 27V75Z" fill="currentColor" fill-opacity=".14"/>
+              <path d="m195 94 25-11m-25 25 25-11m100 86 26-12m-26 25 26-12" stroke-width="3"/>
+              <path d="M199 182c32-77 56 15 78-44s36 7 58-32" stroke-dasharray="5 9"/>
+              <circle cx="199" cy="182" r="5" fill="currentColor"/>
+              <path d="m324 85 21 21m0-21-21 21" stroke-width="6"/>
+            </g>
+            <path d="m137 115-23-7m27-8-17-19m28 8-4-20m253 88 20-9m-19 25 29 4m-33 9 16 15"/>
+          </svg>
+          <h3>MIT Simulator ${EXTERNAL}</h3>
+          <p>Explore MIT’s campus in 3D.</p>
+        </a>
+      </div>
+    </section>
+    <section id="research" aria-labelledby="research-title">
+      <h2 id="research-title">Research</h2>
+      <div class="research-list">
+        <article>
+          <div class="project-note">Research &amp; Politics <span>2025</span></div>
+          <div>
+            <h3>Strict voter ID laws and turnout</h3>
+            <p>Do strict voter ID laws keep people from voting? I looked at how the answer depends on the type of election and when the law took effect.</p>
+            <div class="project-links">
+              <a href="https://doi.org/10.1177/20531680251401762">Paper ${EXTERNAL}</a>
+              <a href="/when-voter-id-laws-decrease-turnout-and-when-they-dont/">Blog post ${NEXT}</a>
+            </div>
+          </div>
+        </article>
+        <article>
+          <div class="project-note">Wharton Sports Analytics Journal <span>2024</span></div>
+          <div>
+            <h3>Referee bias in USA Fencing</h3>
+            <p>Are you more likely to win if the referee is from your region or has refereed your bouts before? I used Division I fencing results to test both ideas.</p>
+            <div class="project-links">
+              <a href="https://wsb.wharton.upenn.edu/examining-regional-and-familiarity-bias-of-referees-in-usa-fencing-division-i-bouts/">Paper ${EXTERNAL}</a>
+              <a href="/a-statistical-stab-at-referee-bias/">Blog post ${NEXT}</a>
+            </div>
+          </div>
+        </article>
+        <article>
+          <div class="project-note">Public economics <span>In progress</span></div>
+          <div>
+            <h3>Employment shocks and mortality</h3>
+            <p>I’m working with Amy Finkelstein to see whether employment shocks affect mortality differently for workers in manufacturing and workers in other industries.</p>
+          </div>
+        </article>
+        <article>
+          <div class="project-note">Causal inference <span>2024–2025</span></div>
+          <div>
+            <h3>Difference-in-differences tools in R</h3>
+            <p>While working with Yiqing Xu, I built an R package for factorial difference-in-differences and added confidence intervals, cumulative effects, sensitivity analyses, and plots to <code>fect</code>.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+  </div>`;
   writeRoute(route, layout({
-    route, title: "Games", body, bodyClass: "games-page",
-    description: "Play Updraft and MIT Simulator, two browser games by Rivka Lipkovitz."
+    route, title: "Projects", body, bodyClass: "projects-page",
+    description: "Games and research by Rivka Lipkovitz, including Updraft, MIT Simulator, and studies of voter turnout, fencing, and causal inference."
   }));
 }
 
@@ -1036,6 +1086,7 @@ function buildLegacyRedirects() {
   for (let page = 2; page <= Math.ceil(generalPosts.length / 7); page += 1) {
     redirect(`/blog/page/${page}/`, blog, "Writing — Rivka Lipkovitz", `This archive moved to <a href="${blog}">the blog</a>.`);
   }
+  redirect("/games/", canonical("/projects/") + "#games", "Games", 'Find the games on the <a href="/projects/#games">projects page</a>.');
   redirect("/tag/featured/", blog, "Writing — Rivka Lipkovitz", `This archive moved to <a href="${blog}">the blog</a>.`);
   redirect("/prez/", home, "Rivka Lipkovitz", `This page is no longer published. <a href="${home}">Continue to the home page</a>.`);
 }
@@ -1113,7 +1164,7 @@ function buildFeeds() {
 <rss version="2.0"><channel><title>Rivka Lipkovitz</title><link>${SITE_URL}/blog/</link><description>Writing on data, causal inference, learning, and fencing.</description>${items}</channel></rss>\n`);
 
   const routes = [
-    "/", "/blog/", "/games/", "/author/rivka/",
+    "/", "/blog/", "/projects/", "/author/rivka/",
     ...allPosts.map((post) => `/${post.slug}/`),
     ...categories.filter((category) => category.count > 0).map((category) => `/${category.slug}/`),
     ...glossary.map((entry) => `/glossary/${entry.slug}/`)
@@ -1212,7 +1263,7 @@ const mediaManifest = collectMedia();
 copyStatic();
 const convertedImages = optimizeCopiedMedia();
 buildHome();
-buildGames();
+buildProjects();
 buildBlog();
 buildLegacyRedirects();
 buildPosts();

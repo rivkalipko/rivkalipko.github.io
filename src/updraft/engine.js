@@ -3,7 +3,8 @@ import {nextLanePosition,PLAYER_Z,runDifficulty,waveLayout,routeRandom,difficult
 import {sweptBodyHits,PosePredictor,obstacleBoxes,HURDLE_HEIGHT,isCrouching} from './body-pose.js';
 import {runningPose} from './character.js';
 import {PowerupState,POWERUPS} from './powerups.js';
-import {stridePose,strideRate} from './gait.js';
+import {Exercise,exerciseSettings,WORKOUT_SECONDS} from './exercise.js';
+import {cameraStride,strideRate} from './gait.js';
 import {RunAudio} from './audio.js';
 import {RunEffects} from './effects.js';
 import {beginSpill,spillPose,spillCamera,spillDuration} from './spill.js';
@@ -51,6 +52,8 @@ export class Runner {
   this.lostMail=new LostMail(this.scene,this.letters);
   this.effects=new RunEffects(this.scene);
   this.buildRunner();this.finishDistance=Infinity;
+  this.session={kcal:0};this.exercise=new Exercise(this.session);this.profile=exerciseSettings();this.turn=0;
+  this.workout=false;this.workoutLeft=0;this.recoverUntil=0;this.hits=0;
   this.controlMode='keyboard';this.bodyAvatar=new CourierAvatar(this.scene);this.bodyPose=null;this.posePredictor=new PosePredictor();this.bodyBounds=[];
   this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(canvas.parentElement);this.resize();this.previous=performance.now();this.frame=this.frame.bind(this);requestAnimationFrame(this.frame);
  }
@@ -140,6 +143,7 @@ export class Runner {
  }
  setDifficulty(value){this.selectedDifficulty=difficultyKey(value);if(this.state==='idle'||this.state==='over')this.difficulty=this.selectedDifficulty;return this.selectedDifficulty;}
  setControlMode(mode){
+  this.exercise.suspend();this.turn=0;this.lastRenderedX=null;
   this.previousBounds=null;this.controlMode=mode;this.updateQuality();
   this.keyboardAvatar.group.visible=mode!=='camera';
   this.bodyAvatar.group.visible=mode==='camera'&&!!this.bodyPose;
@@ -163,15 +167,48 @@ export class Runner {
  toTitle(){
   this.clearSpill();
   this.runId++;for(const e of this.entities)this.removeEntity(e);this.entities=[];
+  this.workout=false;this.day=null;this.exercise=new Exercise(this.session);
   this.state='idle';this.view='title';this.x=0;this.lane=0;this.jumpY=0;this.velocity=0;this.ducking=false;this.duckUntil=0;
   this.powers.reset();this.tailwind=0;this.windBlend=0;this.effects.reset();this.finishDistance=Infinity;this.scenery.resetTrail();
  }
- setBodyPose(pose){this.posePredictor.push(pose);this.bodyPose=pose;this.poseDirty=true;if(!this.spill&&this.controlMode==='camera'){this.x=pose.x;this.jumpY=pose.lift;}}
- refreshBody(dt=0){if(!this.bodyPose)return;this.bodyBounds=this.bodyAvatar.update(stridePose(this.bodyPose,this.stridePhase),this.bodyPose,dt);this.bodyAvatar.group.visible=true;}
+ setBodyPose(pose){
+  this.posePredictor.push(pose);this.bodyPose=pose;this.poseDirty=true;
+  if(!this.spill&&this.controlMode==='camera'){
+   this.x=pose.x;this.jumpY=pose.lift;
+   if(this.state==='running')this.exercise.sample(pose,this.profile);
+  }
+ }
+ refreshBody(dt=0){
+  if(!this.bodyPose)return;
+  const speed=dt>0?(this.x-(this.lastRenderedX??this.x))/dt:0;
+  const lean=this.reducedMotion?0:Math.max(-1,Math.min(1,speed/7));
+  this.turn=dt>0?this.turn+(lean-this.turn)*(1-Math.exp(-dt*12)):0;
+  const visual=dt>0?cameraStride(this.bodyPose,this.stridePhase,this.turn):this.bodyPose;
+  this.bodyBounds=this.bodyAvatar.update(visual,this.bodyPose,dt);this.bodyAvatar.group.visible=true;
+ }
+ suspend(){
+  this.state='paused';this.exercise.suspend();this.previousBounds=null;
+  this.posePredictor.reset();this.lastRenderedX=null;this.turn=0;
+ }
+ resume(now=performance.now()){
+  this.state='running';this.clockAt=now;
+ }
+ tickWorkout(now){
+  // Effects and the renderer can slow game time. Count wall time between
+  // active frames and start a fresh interval on every resume.
+  if(!this.workout||this.state!=='running')return;
+  const before=Math.ceil(this.workoutLeft);
+  this.workoutLeft=Math.max(0,this.workoutLeft-Math.max(0,now-this.clockAt)/1000);
+  this.clockAt=Math.max(now,this.clockAt);
+  const left=Math.ceil(this.workoutLeft);
+  if(left>0&&left<=3&&left<before)this.audio.effect('count',{index:left});
+ }
  setHitboxes(visible){this.bodyAvatar.hitboxes.visible=visible;this.keyboardAvatar.hitboxes.visible=visible;}
  removeEntity(e){this.powers.forget(e);this.scene.remove(e.mesh);e.mesh.traverse(o=>{if(o.geometry&&!o.geometry.userData.shared)o.geometry.dispose();});}
- start(seed=Math.floor(Math.random()*4294967296),difficulty=this.selectedDifficulty,day=null){
+ start(seed=Math.floor(Math.random()*4294967296),difficulty=this.selectedDifficulty,day=null,workout=false){
   this.clearSpill();
+  this.exercise=new Exercise(this.session);this.turn=0;this.workout=workout&&!day;
+  this.workoutLeft=this.workout?WORKOUT_SECONDS:0;this.recoverUntil=0;this.hits=0;
   this.day=day;this.finishDistance=day?DAILY_LENGTH:Infinity;
   this.runId++;this.bodyAvatar.resetMotion();this.keyboardAvatar.resetMotion();this.audio.reset();this.effects.reset();this.stridePhase=0;this.wasAirborne=false;this.wasDucking=false;this.lastRunLevel=1;this.difficulty=difficultyKey(difficulty);this.powers.reset();this.event='';this.eventUntil=0;for(const e of this.entities)this.removeEntity(e);this.entities=[];this.distance=0;this.coins=0;this.elapsed=0;this.lane=0;this.x=0;this.jumpY=0;this.velocity=0;this.ducking=false;this.duckUntil=0;this.wave=0;this.previousBounds=null;this.lastRenderedX=null;this.lastCameraX=null;this.cameraX=0;this.roll=0;this.signals=0;this.signalChain=0;
   this.seed=seed>>>0;this.courseRandom=routeRandom(this.seed);this.exitLane=0;this.previousPhrase=-1;
@@ -180,7 +217,7 @@ export class Runner {
   this.courseEnd=runDifficulty(0,this.difficulty).speed*3.4;
   for(const distance of [8,12,16])this.addCoin(0,PLAYER_Z-distance);
   this.addSignal(0,PLAYER_Z-22,'thread');
-  while(this.courseEnd<150)this.spawnWave();this.state='running';this.onUpdate(this);}
+  while(this.courseEnd<150)this.spawnWave();this.resume();this.onUpdate(this);}
  move(lane){if(this.state!=='running')return;this.lane=Math.max(-1,Math.min(1,lane));}
  jump(){if(this.state!=='running'||this.jumpY>.05||this.ducking)return false;this.velocity=8.8;this.duckUntil=0;return true;}
  duck(held=false){if(this.state!=='running')return;this.ducking=held;if(!held)this.duckUntil=this.elapsed+1;}
@@ -251,11 +288,20 @@ export class Runner {
    this.effects.burst({x:side*1.4,y:1.4,z:PLAYER_Z},'#62faff',32,1.4);
   }
   const run=this.runId;
-  setTimeout(()=>{if(this.runId===run&&this.state==='over')this.onEnd('delivered');},1000);
+  setTimeout(()=>{if(this.runId===run&&this.state==='over')this.onEnd(this.workout?'workout':'delivered');},1000);
  }
  clearSpill(){
   this.spill=null;this.lostMail.clear();
   this.shake=0;
+ }
+ recover(){
+  this.hits++;this.recoverUntil=this.elapsed+1.5;
+  this.powers.streak=0;this.powers.comboLeft=0;
+  this.trailChain=0;this.signalChain=0;this.tailwind=0;
+  this.announce('Keep flying','recover');
+  this.audio.effect('bump',{pan:this.x/4});
+  this.shake=this.reducedMotion?0:.3;
+  this.effects.burst({x:this.x,y:1,z:PLAYER_Z},'#ff9441',26,1.6);
  }
  crash(kind){
   if(this.state!=='running')return;
@@ -299,6 +345,7 @@ export class Runner {
   if(document.hidden||(this.state==='idle'&&this.view==='title'&&!this.preview&&this.time>0))return;
   this.time+=dt;
   const running=this.state==='running',idle=this.state==='idle',difficulty=runDifficulty(this.elapsed,this.difficulty);if(running){
+   this.tickWorkout(now);
    this.tailwind=Math.max(0,this.tailwind-dt);this.windBlend+=((this.tailwind>0?1:0)-this.windBlend)*(1-Math.exp(-dt*3));
   }
   const speed=running?difficulty.speed*this.powers.speedFactor*(1+.12*this.windBlend):0;
@@ -392,17 +439,21 @@ export class Runner {
      hit=judgeJump(e,this.elapsed,highEnough,touched?this.elapsed:undefined)===false;
     }
     if(e.kind!=='coin'&&e.kind!=='powerup'&&hit){
-     if(!this.powers.absorb(e)){this.crash(e.kind);break;}
-    if(this.event!=='Shield saved you'||this.elapsed>this.eventUntil){
-     this.announce('Shield saved you','shield');this.audio.effect('shield');this.shake=.5;
-     this.effects.burst({x:this.x,y:1,z:PLAYER_Z},CHARM_COLORS.shield,32,1.8);
+     if(this.elapsed>=this.recoverUntil){
+      if(this.powers.absorb(e)){
+       if(this.event!=='Shield saved you'||this.elapsed>this.eventUntil){
+        this.announce('Shield saved you','shield');this.audio.effect('shield');this.shake=.5;
+        this.effects.burst({x:this.x,y:1,z:PLAYER_Z},CHARM_COLORS.shield,32,1.8);
+       }
+      }else if(this.workout)this.recover();
+      else{this.crash(e.kind);break;}
+     }
+     this.removeEntity(e);this.entities.splice(i,1);continue;
     }
-    this.removeEntity(e);this.entities.splice(i,1);continue;
-   }
     if(z-e.depth/2>15&&(e.jumpContactAt===undefined||e.jumpJudged)){this.removeEntity(e);this.entities.splice(i,1);}
    }
   }
-  if(this.state==='running'&&this.distance>=this.finishDistance)this.deliver();
+  if(this.state==='running'&&(this.distance>=this.finishDistance||this.workout&&this.workoutLeft<=0))this.deliver();
   this.lastRenderedX=this.x;
   if(running){this.previousBounds=bounds;this.onUpdate(this);}else this.previousBounds=null;
   this.letters.draw(this.entities,this.time);

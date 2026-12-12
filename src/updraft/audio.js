@@ -130,6 +130,7 @@ export class RunAudio{
    case 'powerup':chord([69,76,81,88]);break;
    case 'shield':noise(.35,.21,3100);chord([81,76,69]);break;
    case 'train':noise(.65,.14,430);note(65,.6,.07,{end:42,attack:.08});break;
+   case 'bump':noise(.16,.14,740);note(220,.22,.11,{end:82});break;
    case 'crash':
     noise(.21,.22,880);note(149,.31,.21,{end:38});
     note(526,.46,.092,{end:131,type:'triangle',time:c.currentTime+.066});

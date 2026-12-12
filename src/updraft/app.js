@@ -1,3 +1,4 @@
+import {exerciseSettings,poundsPerKg} from './exercise.js';
 import {isCrouching} from './body-pose.js';
 import {cameraDistance,defaultDistance,nextDistance} from './perspective.js';
 import {Runner} from './engine.js';
@@ -15,15 +16,16 @@ let handsFreeAction=null,countdown=null,pageActive=true,lastObstacle='barrier',p
 
 function setState(state){shell.dataset.state=state;}
 function trackRun(event,details={}){
- window.gtag?.('event',event,{game_name:'updraft',route:game.day?'daily':'endless',difficulty:game.difficulty,control_mode:mode,...details});
+ window.gtag?.('event',event,{game_name:'updraft',route:game.workout?'workout':game.day?'daily':'endless',difficulty:game.difficulty,control_mode:mode,...details});
 }
 // A daily record is replaced on the next date. Endless records carry over.
-function recordKey(difficulty,input,day){
- return ['updraft',day?'daily':'endless',difficultyKey(difficulty),input].join('-');
+function recordKey(difficulty,input,day,workout){
+ return ['updraft',workout?'workout':day?'daily':'endless',difficultyKey(difficulty),input].join('-');
 }
-function readBest(difficulty,input,day){
+function readBest(difficulty,input,day,workout){
  try{
-  const stored=localStorage.getItem(recordKey(difficulty,input,day));
+  const stored=localStorage.getItem(recordKey(difficulty,input,day,workout));
+  if(workout)return Number.isSafeInteger(Number(stored))&&Number(stored)>0?Number(stored):0;
   if(day){
    const record=JSON.parse(stored);
    return record?.day===day&&Number.isSafeInteger(record.score)?record.score:0;
@@ -37,7 +39,8 @@ function readBest(difficulty,input,day){
 function showCoverBest(difficulty){
  const label=$('cover-best');if(!label)return;
  const day=selectedRoute==='daily'?dailyFlight().day:null;
- const camera=readBest(difficulty,'camera',day),keyboard=readBest(difficulty,'keyboard',day);
+ const workout=selectedRoute==='workout';
+ const camera=readBest(difficulty,'camera',day,workout),keyboard=readBest(difficulty,'keyboard',day,workout);
  const entries=[];
  if(camera)entries.push('camera '+formatter.format(camera));
  if(keyboard)entries.push('keys / touch '+formatter.format(keyboard));
@@ -50,7 +53,7 @@ function chooseRoute(route){
  for(const button of overlay.querySelectorAll('[data-route]')){
   button.setAttribute('aria-pressed',String(button.dataset.route===route));
  }
- $('intro').textContent=route==='daily'?'One kilometre of sky mail. A new route every day.':'Step, jump and duck to deliver the sky mail.';
+ $('intro').textContent=route==='workout'?'Fly for three minutes. Hits break your streak.':route==='daily'?'One kilometre of sky mail. A new route every day.':'Step, jump and duck to deliver the sky mail.';
  showCoverBest(game?.selectedDifficulty||'normal');
 }
 
@@ -63,6 +66,15 @@ function hud(){
  const pipNodes=[...pips.children];
  return g=>{
   if(!g.powers)return;
+  const camera=g.controlMode==='camera';
+  if(changed('camera',camera))$('energy').hidden=!camera;
+  if(camera&&changed('energy',Math.round(g.exercise.kcal*10)))$('calories').textContent='≈'+(prev.energy/10).toFixed(1);
+  if(changed('workout',g.workout))$('workout-clock').hidden=!g.workout;
+  const seconds=Math.ceil(g.workoutLeft);
+  if(g.workout&&changed('clock',seconds)){
+   $('time-left').textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+   $('workout-clock').classList.toggle('final',seconds<=10);
+  }
   const count=g.progressTrail&&!g.progressTrail.missed?g.progressTrail.collected:0;
   if(changed('trail',count)){pipNodes.forEach((p,i)=>p.classList.toggle('on',i<count));pips.classList.toggle('full',count===5);pips.setAttribute('aria-label',count+' of 5 letters collected');}
   const streak=g.powers.streak;
@@ -86,7 +98,7 @@ function hud(){
   if(changed('event',live)){
    event.hidden=!live;
    if(live){
-    const kind=g.eventIcon||'perfect',art={level:'level',perfect:'perfect',wind:'wind',jump:'jump',duck:'duck',thread:'thread',shield:'shield',magnet:'magnet',focus:'focus'}[kind]||'perfect';
+    const kind=g.eventIcon||'perfect',art={recover:'plane',level:'level',perfect:'perfect',wind:'wind',jump:'jump',duck:'duck',thread:'thread',shield:'shield',magnet:'magnet',focus:'focus'}[kind]||'perfect';
     event.dataset.kind=kind;event.innerHTML=icon(art)+'<span>'+g.event+'</span>'+(g.eventNumber&&kind!=='level'?'<b>'+g.eventNumber+'</b>':'');
     event.style.animation='none';void event.offsetWidth;event.style.animation='';
    }
@@ -184,7 +196,7 @@ function beginCountdown(action,seed){
   const remaining=Math.ceil((countdown.deadline-performance.now())/1000);
   if(remaining<=0){
    const {action,seed}=countdown;clearInterval(countdownTimer);countdownTimer=null;countdown=null;
-   if(action==='resume')game.state='running';
+   if(action==='resume')game.resume();
    else{
     const retry=seed!==undefined&&resultRun;
     const daily=selectedRoute==='daily'?dailyFlight():null;
@@ -192,7 +204,7 @@ function beginCountdown(action,seed){
     const difficulty=retry?resultRun.difficulty:game.selectedDifficulty;
     resultRun=null;lastDistance=-1;
     $('route-progress').hidden=!day;
-    game.start(seed??daily?.seed,difficulty,day);
+    game.start(seed??daily?.seed,difficulty,day,selectedRoute==='workout');
     trackRun('game_start');
    }
    enterRunning();return;
@@ -217,22 +229,25 @@ function showReady(){
   showCard({eyebrow:'Body tracking',title:tracking.ready?'Ready to fly?':'Find your stance',body:tracking.ready?handPrompt('start'):'<p>Fit your whole body in the frame and hold still. Then raise a hand to start.</p>',button:'Start',action:()=>start('camera'),secondary:{label:'Use keyboard',action:()=>start('keyboard')},tertiary:{label:'Title screen',action:toTitle}});
  }else showTitle();
 }
+function sessionSummary(){
+ return game.session.kcal>0?'<p class="session-total">'+icon('fire')+' Session ≈'+game.session.kcal.toFixed(1)+' kcal</p>':'';
+}
 function showPause(reason='Your mail is safe. Take a breather.'){
  armHandsFree(mode==='camera'?'resume':null);$('pause-button').disabled=false;setState('paused');
  $('pause-button').innerHTML=icon('play');$('pause-button').ariaLabel='Resume run';status('Run paused');
- const body=mode==='camera'?`<p>${tracking?.ready?reason:'Bring your whole body into view and wait for tracking.'}</p>${handPrompt('resume')}`:`<p>${reason}</p>`;
+ const body=mode==='camera'?`<p>${tracking?.ready?reason:'Bring your whole body into view and wait for tracking.'}</p>${sessionSummary()}${handPrompt('resume')}`:`<p>${reason}</p>`;
  showCard({eyebrow:'Paused',title:'Catch your breath',body,button:icon('play')+'Resume',action:resume,secondary:{label:mode==='camera'?'Use keyboard':'New run',action:()=>start('keyboard')},tertiary:{label:'Title screen',action:toTitle}});
 }
 function pause(reason){
  if(countdown){cancelCountdown();return;}
  if(!game||!['running','paused'].includes(game.state))return;
- game.state='paused';game.audio?.setRunning(false);game.ducking=false;showPause(reason);
+ game.suspend();game.audio?.setRunning(false);game.ducking=false;showPause(reason);
 }
 function resume(){
  if(game?.state!=='paused')return;void game.audio?.unlock();
  if(mode==='camera'&&tracking?.active){beginCountdown('resume');return;}
  mode='keyboard';
- game.state='running';enterRunning();
+ game.resume();enterRunning();
 }
 function toTitle(){
  if(!game)return;if(countdown){clearInterval(countdownTimer);countdownTimer=null;countdown=null;}
@@ -254,30 +269,37 @@ const HINTS={
  case:'Jump over the low crate or change lanes.'
 };
 function showEnd(kind){
- const delivered=kind==='delivered';
+ const delivered=kind==='delivered',workout=kind==='workout';
  lastObstacle=kind;armHandsFree(mode==='camera'?'replay':null);
- $('pause-button').disabled=true;setState('over');status(delivered?'Mail delivered!':'Run over. Ready for another?');
+ $('pause-button').disabled=true;setState('over');status(workout?'Workout complete!':delivered?'Mail delivered!':'Run over. Ready for another?');
  const score=game.score||0,metres=Math.floor(game.distance);
  if(!resultRun){
   const {day,difficulty}=game;
-  const previous=readBest(difficulty,mode,day),best=Math.max(previous,score);
-  resultRun={previous,best,difficulty,input:mode,day};
-  trackRun('post_score',{score,distance_m:metres,run_seconds:Math.round(game.elapsed),result:delivered?'delivered':'crash'});
+  const previous=readBest(difficulty,mode,day,workout),best=Math.max(previous,score);
+  resultRun={previous,best,difficulty,input:mode,day,exercise:mode==='camera'||game.exercise.seconds>0?game.exercise:null};
+  trackRun('post_score',{score,distance_m:metres,run_seconds:Math.round(game.elapsed),result:workout?'complete':delivered?'delivered':'crash'});
   if(score>previous){
    const saved=day?JSON.stringify({day,score}):String(score);
-   try{localStorage.setItem(recordKey(difficulty,mode,day),saved);}catch{}
+   try{localStorage.setItem(recordKey(difficulty,mode,day,workout),saved);}catch{}
   }
  }
  const {previous,best,difficulty,day}=resultRun,record=previous>0&&score>previous;
- const stats=[['flag',metres,'metres'],['mail',game.coins,'letters'],['perfect',game.perfectTrails,'deliveries'],['streak',game.powers.bestStreak,'streak']];
+ const ex=resultRun.exercise;
+ const stats=ex?[['fire','≈'+ex.kcal.toFixed(1),'est. kcal'],['step',ex.steps,'sidesteps'],['jump',ex.jumps,'jumps'],['duck',ex.ducks,'ducks']]:
+  [['flag',metres,'metres'],['mail',game.coins,'letters'],['perfect',game.perfectTrails,'deliveries'],['streak',game.powers.bestStreak,'streak']];
+ const summary=formatter.format(metres)+' m · '+game.coins+' letters · '+game.powers.bestStreak+' best streak';
+ const hint=workout?(game.hits===0?'Perfect flight! No hits.':game.hits+' '+(game.hits===1?'recovery':'recoveries')+' · Try for a clean flight') :
+  delivered?'You crossed the finish line! A new route arrives at midnight UTC.':HINTS[kind]||HINTS.barrier;
  const body='<div class="finish-score" id="final-score">0</div>'+
   (record?'<span class="record">New best!</span>':'<p class="best-result">Best '+formatter.format(best)+' · '+DIFFICULTIES[difficulty].name+' · '+(resultRun.input==='camera'?'camera':'keys / touch')+'</p>')+
-  '<div class="result-grid">'+stats.map(([art,value,name])=>'<div>'+icon(art)+'<strong>'+formatter.format(value)+'</strong><span>'+name+'</span></div>').join('')+'</div>'+
-  '<p class="hint">'+(delivered?'You crossed the finish line! A new route arrives at midnight UTC.':HINTS[kind]||HINTS.barrier)+'</p>'+
+  (ex?'<p class="run-totals">'+summary+'</p>':'')+
+  '<div class="result-grid'+(ex?' exercise-grid':'')+'">'+stats.map(([art,value,name])=>'<div>'+icon(art)+'<strong>'+(typeof value==='number'?formatter.format(value):value)+'</strong><span>'+name+'</span></div>').join('')+'</div>'+
+  (ex&&Math.abs(game.session.kcal-ex.kcal)>.005?sessionSummary():'')+
+  '<p class="hint">'+hint+'</p>'+
   (mode==='camera'?handPrompt('replay'):'');
  showCard({
-  eyebrow:day?'Daily delivery · '+day:'Endless flight',
-  title:delivered?'Mail delivered!':record?'New record':'Run over',
+  eyebrow:workout?'3-minute workout':day?'Daily delivery · '+day:'Endless flight',
+  title:workout?'Flight complete!':delivered?'Mail delivered!':record?'New record':'Run over',
   body,button:icon('play')+'Fly again',action:()=>start(mode,game.seed),
   secondary:day?undefined:{label:'New route',action:()=>start(mode)},
   tertiary:{label:'Title screen',action:toTitle}
@@ -309,6 +331,7 @@ async function enableCamera(){
   const {CameraTracker}=await import('./tracking.js');
   if(!pendingCameraStart)return;
   tracking??=new CameraTracker({
+   sensitivity:()=>game.profile.sensitivity/100,
    onPerformance:stats=>{if(game)game.poseCostMs=(game.poseCostMs??stats.processingMs)*.85+stats.processingMs*.15;const now=performance.now();if(now-lastPerfAt<500)return;lastPerfAt=now;$('performance-readout').textContent=`${Math.round(stats.processingMs)} ms pose processing · ${Math.round(1000/(game?.frameMs||16.7))} fps${stats.backend?' · '+stats.backend:''}${stats.capturePath==='track'?' · direct camera':''}`;},
    onBodyPose:pose=>{
     if(mode!=='camera')return;
@@ -360,6 +383,38 @@ $('recalibrate').onclick=()=>{pause('Hold still while your camera recalibrates.'
 let savedDifficulty='normal';try{savedDifficulty=difficultyKey(localStorage.getItem('foxfire-pace')??localStorage.getItem('metro-difficulty'));}catch{}
 showCoverBest(savedDifficulty);$('difficulty-select').value=savedDifficulty;game?.setDifficulty?.(savedDifficulty);$('difficulty-label').textContent=DIFFICULTIES[savedDifficulty].name.toUpperCase()+' · LEVEL 1';$('difficulty-description').textContent=DIFFICULTIES[savedDifficulty].description;
 $('difficulty-select').onchange=e=>{const key=difficultyKey(e.target.value);showCoverBest(key);game?.setDifficulty?.(key);try{localStorage.setItem('foxfire-pace',key);}catch{}$('difficulty-description').textContent=DIFFICULTIES[key].description;const active=game&&['running','paused','countdown'].includes(game.state);$('difficulty-note').textContent=active?'Applies to your next run. This run keeps its pace.':'Ready for your next run.';if(!active){lastLevel=-1;$('difficulty-label').textContent=DIFFICULTIES[key].name.toUpperCase()+' · LEVEL 1';}};
+// Only preferences are persisted. Movement and energy totals live for one
+// tab session and are never included in analytics events or score records.
+function setupExercise(){
+ let saved;
+ try{saved=JSON.parse(localStorage.getItem('updraft-movement'));}catch{}
+ const profile=game.profile=exerciseSettings(saved);
+ const weight=$('weight'),unit=$('weight-unit'),effort=$('effort'),sensitivity=$('sensitivity');
+ const scale=()=>profile.unit==='lb'?poundsPerKg:1;
+ function display(){
+  unit.value=profile.unit;
+  weight.min=Math.ceil(20*scale());weight.max=Math.floor(350*scale());
+  weight.value=Math.max(+weight.min,Math.min(+weight.max,+(profile.kg*scale()).toFixed(1)));
+  effort.value=String(profile.met);
+  sensitivity.value=String(profile.sensitivity);
+  $('step-value').value=profile.sensitivity+'%';
+  sensitivity.setAttribute('aria-valuetext',profile.sensitivity+'%');
+ }
+ function save(){
+  display();
+  try{localStorage.setItem('updraft-movement',JSON.stringify(profile));}catch{}
+ }
+ weight.onchange=()=>{
+  if(!weight.value||!weight.validity.valid){display();return;}
+  profile.kg=weight.valueAsNumber/scale();save();
+ };
+ unit.onchange=()=>{profile.unit=unit.value;save();};
+ effort.onchange=()=>{profile.met=Number(effort.value);save();};
+ sensitivity.oninput=()=>{profile.sensitivity=sensitivity.valueAsNumber;save();};
+ $('reset-step').onclick=()=>{profile.sensitivity=100;save();};
+ display();
+}
+if(game)setupExercise();
 const distanceInput=$('camera-distance');
 function chooseDistance(value,save=true){
  const distance=cameraDistance(value);
@@ -377,7 +432,18 @@ chooseDistance(savedDistance,false);
 $('graphics-quality').onchange=e=>{game?.setQuality(e.target.value);try{localStorage.setItem('foxfire-graphics',e.target.value);}catch{}};
 try{const q=localStorage.getItem('foxfire-graphics');if(['auto','fast','detail'].includes(q)){$('graphics-quality').value=q;game?.setQuality(q);}}catch{}
 $('show-hitboxes').onchange=e=>game?.setHitboxes(e.target.checked);
+function showSession(){
+ const total=game?.session.kcal||0;
+ $('session-kcal').textContent='≈'+total.toFixed(1)+' kcal';
+ $('reset-session').disabled=total===0;
+}
+$('reset-session').onclick=()=>{
+ game.session.kcal=0;
+ showSession();
+ overlay.querySelector('.session-total')?.remove();
+};
 function setDrawer(open){
+ if(open)showSession();
  $('settings').hidden=!open;$('settings-button').setAttribute('aria-expanded',String(open));
  game?.setPreview(open?$('distance-preview'):null);
 }
@@ -436,4 +502,4 @@ window.addEventListener('blur',()=>{pageActive=false;game?.audio?.silence();trac
 window.addEventListener('focus',()=>{pageActive=true;tracking?.gesture.reset();});
 window.addEventListener('pagehide',()=>{game?.audio?.silence();tracking?.stop();});
 // Expose the same visible actions through the optional WebMCP browser API.
-const context=document.modelContext;if(context?.registerTool){const lifecycle=new AbortController();for(const tool of [{name:'read_run_status',description:'Read the current run and camera status.',annotations:{readOnlyHint:true},inputSchema:{type:'object',properties:{},additionalProperties:false},execute:input=>{if(!input||Object.keys(input).length)throw new Error('No parameters expected');return {state:game?.state,score:game?.score||0,trailSeed:game?.seed,perfectTrails:game?.perfectTrails||0,distance:Math.floor(game?.distance||0),letters:game?.coins||0,route:game?.day?'daily':'endless',mode,difficulty:game?.difficulty,nextDifficulty:game?.selectedDifficulty,cameraReady:!!tracking?.ready};}},{name:'pause_run',description:'Pause the current run.',annotations:{readOnlyHint:false},inputSchema:{type:'object',properties:{},additionalProperties:false},execute:input=>{if(!input||Object.keys(input).length)throw new Error('No parameters expected');pause();return {state:game?.state};}}]){try{Promise.resolve(context.registerTool(tool,{signal:lifecycle.signal})).catch(()=>{});}catch{}}window.addEventListener('pagehide',()=>lifecycle.abort(),{once:true});}
+const context=document.modelContext;if(context?.registerTool){const lifecycle=new AbortController();for(const tool of [{name:'read_run_status',description:'Read the current run and camera status.',annotations:{readOnlyHint:true},inputSchema:{type:'object',properties:{},additionalProperties:false},execute:input=>{if(!input||Object.keys(input).length)throw new Error('No parameters expected');return {state:game?.state,score:game?.score||0,trailSeed:game?.seed,perfectTrails:game?.perfectTrails||0,distance:Math.floor(game?.distance||0),letters:game?.coins||0,route:game?.workout?'workout':game?.day?'daily':'endless',mode,difficulty:game?.difficulty,nextDifficulty:game?.selectedDifficulty,cameraReady:!!tracking?.ready};}},{name:'pause_run',description:'Pause the current run.',annotations:{readOnlyHint:false},inputSchema:{type:'object',properties:{},additionalProperties:false},execute:input=>{if(!input||Object.keys(input).length)throw new Error('No parameters expected');pause();return {state:game?.state};}}]){try{Promise.resolve(context.registerTool(tool,{signal:lifecycle.signal})).catch(()=>{});}catch{}}window.addEventListener('pagehide',()=>lifecycle.abort(),{once:true});}

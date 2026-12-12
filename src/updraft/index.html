@@ -16,6 +16,8 @@
  <symbol id="i-mail" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></g></symbol>
  <symbol id="i-camera" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3" fill="currentColor"/><path fill="currentColor" d="m17.5 10 4-3a.8.8 0 0 1 1.3.6v8.8a.8.8 0 0 1-1.3.6l-4-3z"/></symbol>
  <symbol id="i-infinity" viewBox="0 0 24 24"><path d="M12 12c-6-10-10-5-10 0s4 10 10 0 10-5 10 0-4 10-10 0Z" fill="none" stroke="currentColor" stroke-width="2.5"/></symbol>
+ <symbol id="i-fire" viewBox="0 0 24 24"><path fill="#ff8343" d="M12 1c.8 5-4.1 6.8-3 11-1.7-.5-2.2-2.1-2.2-4.2C1 13.5 2.2 23 12 23c9.3 0 12-10.6 5.7-15.1.1 1.9-.3 3.1-1.5 3.9C17.3 7.2 14.8 3.4 12 1Z"/><path fill="#ffe87a" d="M13 12c-.2 2.5-4.5 3.5-4.5 7 0 4.8 7.6 4.7 7.6-.7 0-2.2-1.6-4.7-3.1-6.3Z"/></symbol>
+ <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="13.5" r="8.2"/><path d="M10 2h4m-2 3V2m6 5 1.8-1.8M12 9v5l3 1.7"/></g></symbol>
  <symbol id="i-daily" viewBox="0 0 24 24"><path d="M7 2v5m10-5v5M3 10h18M4 5h16a1 1 0 0 1 1 1v14H3V6a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="m12 11 1.3 2.5 2.8.5-2.1 2 .5 2.6-2.5-1.2-2.5 1.2L10 16l-2.1-2 2.8-.5Z" fill="currentColor"/></symbol>
  <symbol id="i-plane" viewBox="0 0 24 24"><path fill="currentColor" d="M1 11 23 2l-7.5 20-4.9-7.2L20 5.2 8.5 13.6z"/></symbol>
  <symbol id="i-forward" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -57,9 +59,11 @@
   <div class="hud-center"><div id="trail-hud" class="trail" role="img" aria-label="Trail progress"></div><div id="run-event" role="status" aria-live="polite" hidden></div></div>
   <div class="hud-right">
    <div class="mail" title="Letters collected"><svg class="pic" aria-hidden="true"><use href="#i-mail"/></svg><b id="coins">0</b><span class="sr-only">letters</span></div>
+   <div id="energy" title="Estimated calories during camera movement" hidden><svg class="pic" aria-hidden="true"><use href="#i-fire"/></svg><span class="sr-only">Estimated calories</span><b id="calories">≈0.0</b><small>kcal</small></div>
    <button class="round" id="pause-button" aria-label="Pause run" disabled><svg class="pic" aria-hidden="true"><use href="#i-pause"/></svg></button>
   </div>
  </header>
+ <div id="workout-clock" role="timer" aria-label="Workout time remaining" hidden><svg class="pic" aria-hidden="true"><use href="#i-clock"/></svg><b id="time-left">3:00</b></div>
  <div class="route-progress" id="route-progress" role="progressbar" aria-label="Daily delivery" aria-valuemin="0" aria-valuemax="1000" hidden><i id="flight-line"><svg class="pic" aria-hidden="true"><use href="#i-plane"/></svg></i><svg class="pic" aria-hidden="true"><use href="#i-flag"/></svg></div>
  <div class="place-banner" id="place-banner" aria-hidden="true"><small>Entering</small><span id="district-label"></span></div>
  <div class="level-tag" id="difficulty-label">NORMAL · LEVEL 1</div>
@@ -78,7 +82,8 @@
    <div class="launch">
     <div class="routes" role="group" aria-label="Choose a route">
      <button data-route="endless" aria-pressed="true"><svg class="pic" aria-hidden="true"><use href="#i-infinity"/></svg>Endless</button>
-     <button data-route="daily" aria-pressed="false"><svg class="pic" aria-hidden="true"><use href="#i-daily"/></svg>Daily · 1 km</button>
+     <button data-route="daily" aria-pressed="false"><svg class="pic" aria-hidden="true"><use href="#i-daily"/></svg>Daily</button>
+     <button data-route="workout" aria-pressed="false"><svg class="pic" aria-hidden="true"><use href="#i-clock"/></svg>Workout</button>
     </div>
     <div class="actions">
      <button class="btn primary" id="hero-camera"><svg class="pic" aria-hidden="true"><use href="#i-camera"/></svg>Play with camera<svg class="pic arrow" aria-hidden="true"><use href="#i-forward"/></svg></button>
@@ -102,11 +107,25 @@
   <div class="range-ends" aria-hidden="true"><span>Very close</span><span>Very far</span></div>
   <small id="view-tip">Press <kbd>V</kbd> during a run to cycle through five distances.</small>
  </div>
+ <div class="field">
+  <div class="camera-label"><label for="sensitivity">Sidestep sensitivity</label><output for="sensitivity" id="step-value">100%</output><button id="reset-step" type="button" aria-label="Reset sidestep sensitivity">Reset</button></div>
+  <input type="range" id="sensitivity" min="65" max="150" step="5" value="100" aria-describedby="step-tip">
+  <small id="step-tip">Turn it up to cross a lane with a smaller step.</small>
+ </div>
+ <h3>Camera calories</h3>
+ <div class="exercise-settings">
+  <div><label for="weight">Weight</label><div class="weight-input"><input type="number" id="weight" autocomplete="off" inputmode="decimal" step="any" min="20" max="350" value="70" aria-describedby="energy-tip"><select id="weight-unit" aria-label="Weight unit"><option>kg</option><option>lb</option></select></div></div>
+  <div><label for="effort">Effort</label><select id="effort" aria-describedby="energy-tip"><option value="4">Moderate</option><option value="5">Brisk</option><option value="7.5">Vigorous</option></select></div>
+ </div>
+ <p id="energy-tip">An estimate based on movement time, weight and <a href="https://pacompendium.com/video-games/" target="_blank" rel="noopener noreferrer">motion game averages</a>. Settings stay on this device.</p>
+ <div class="camera-label session-row"><strong>Session</strong><output id="session-kcal">≈0.0 kcal</output><button id="reset-session" type="button" aria-label="Reset session calories">Reset</button></div>
+ <small>Includes camera runs since you opened this page or last reset the total.</small>
  <div class="field"><label for="graphics-quality">Graphics</label><select id="graphics-quality"><option value="auto">Auto</option><option value="fast">Lowest latency</option><option value="detail">High detail</option></select></div>
  <div class="field"><label class="check"><input id="music-toggle" type="checkbox" checked> Music <span id="track-name"></span></label><label for="audio-volume">Volume</label><input id="audio-volume" type="range" min="0" max="100" value="45"><p id="audio-status"></p><p id="music-credit"><a href="https://www.newgrounds.com/audio/listen/1475739" target="_blank" rel="noopener">Apple Cider Juiced!</a> by Zane Little · <a href="https://opengameart.org/content/apple-cider-juiced" target="_blank" rel="noopener">CC0</a></p></div>
  <h3>How to play</h3>
  <p>Step sideways, jump over low crates and duck under blue wings. Dodge stacks marked ×. You can also swipe or use the arrow keys.</p>
  <p>The daily 1 km route changes at midnight UTC. Everyone at the same pace gets the same course.</p>
+ <p>Workout lasts three minutes. A hit breaks your streak and gives you a moment to recover. Keep moving until the timer runs out.</p>
  <h3>Power-ups</h3>
  <dl class="charms">
   <div><dt><svg class="pic shield" aria-hidden="true"><use href="#i-shield"/></svg>Jade shield</dt><dd>Shrugs off one hit.</dd></div>

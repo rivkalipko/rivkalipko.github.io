@@ -140,7 +140,7 @@ export class CameraTracker {
   // calibrated, play continues through crouches and side-on turns: the mapper
   // only needs the torso in view and places limbs the model cannot see.
   const mapped=calibrated&&!!this.callbacks.onBodyPose;
-  const body=mapped?this.bodyMapper.update(points,world,this.motion.baseline,capturedAt,(this.video.videoWidth||640)/(this.video.videoHeight||480)):null;
+  const body=mapped?this.bodyMapper.update(points,world,this.motion.baseline,capturedAt,(this.video.videoWidth||640)/(this.video.videoHeight||480),this.callbacks.sensitivity?.()):null;
   this.inFrame=mapped?!!body:!!metrics;
   if(!this.inFrame){
    this.gesture.reset();this.callbacks.onHandProgress?.({progress:0,needsLowering:true});

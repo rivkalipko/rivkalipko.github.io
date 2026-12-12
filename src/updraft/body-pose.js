@@ -20,26 +20,36 @@ const usable=(p,i)=>finite(p)&&(legs.has(i)?inFrame(p):p.x>-.25&&p.x<1.25&&p.y>-
 // limb depth. There are no lane thresholds, gesture triggers or jump animations.
 export class BodyPoseMapper{
  constructor(){this.reset();}
- reset(){this.previous=null;this.lastAt=null;}
- update(points,world,baseline,now,aspect=4/3){
+ reset(){this.previous=null;this.lastAt=null;this.rootX=null;}
+ update(points,world,baseline,now,aspect=4/3,sensitivity=1){
   if(!baseline||!points||core.some(i=>!visible(points[i]))||essential.some(i=>!usable(points[i],i))){this.reset();return null;}
   const hipX=(points[23].x+points[24].x)/2,hipZ=((points[23].z||0)+(points[24].z||0))/2;
   const worldZ=world?.[23]&&world?.[24]?(world[23].z+world[24].z)/2:null;
   const scale=1.95/Math.max(.3,baseline.ankleY-baseline.shoulderY),localX=scale*aspect;
-  const laneScale=2.55/Math.max(.12,baseline.width*.9);
+  const laneScale=2.55*sensitivity/Math.max(.12,baseline.width*.9);
   const shoulderX=(points[11].x+points[12].x)/2;
   // A step usually starts at the shoulders. Give a small first-frame lead,
   // measured against the calibrated stance, which vanishes as the hips catch up.
   const lean=hipX-shoulderX-(baseline.shoulderOffset??0);
   const hipTravel=1-hipX-baseline.x;
-  const shoulderTravel=hipTravel+lean;
-  const lead=Math.abs(shoulderTravel)>Math.abs(hipTravel)?clamp(lean*laneScale*.5,-.46,.46):0;
-  const x=clamp(hipTravel*laneScale+lead,-3.25,3.25);
+  // Continuous even when shoulders cross back over the hips. Suppress only
+  // small tracking tremors, never queue or average a deliberate step.
+  const lead=clamp(lean*laneScale*.46,-.46,.46);
+  const target=clamp(hipTravel*laneScale+lead,-3.25,3.25);
+  const delta=target-(this.rootX??target);
+  const response=clamp((Math.abs(delta)-.018)/.105,0,1);
+  const dt=now-this.lastAt;
+  const x=this.rootX!==null&&dt>0&&dt<180?
+   target-delta*(1-response*response)*Math.exp(-dt/115):target;
+  this.rootX=x;
   // A hidden ankle's estimate drifts upward in a crouch, which would read as a
   // jump. Until the ankle is seen clearly again, that foot stays planted.
   const hidden=new Set([27,28].filter(i=>(points[i].visibility??0)<.5));
   const imageY=i=>hidden.has(i)?Math.max(points[i].y,baseline.ankleY):points[i].y;
-  const lift=Math.max(0,(baseline.ankleY-Math.max(imageY(27),imageY(28)))*scale);
+  // Retain the arcade boost for real jumps. At rest, a few pixels of ankle
+  // noise should not bob the entire body up and down.
+  const rise=Math.max(0,(baseline.ankleY-Math.max(imageY(27),imageY(28)))*scale);
+  const lift=rise*clamp((rise-.025)/.055,0,1);
   const joints={};
   for(const i of [...essential,0,7,8,19,20,31,32]){
    if(!essential.includes(i)&&(!visible(points[i])||hidden.has(i-4)))continue;
@@ -56,7 +66,7 @@ export class BodyPoseMapper{
   }
   const shoulders=midpoint(joints[11],joints[12]);
   joints.head=joints[7]&&joints[8]?midpoint(joints[7],joints[8]):joints[0]||{x:shoulders.x,y:shoulders.y+.3,z:shoulders.z};
-  // Only noisy depth is lightly damped. Image-plane movement is direct; the
+  // Joint movement in the image plane stays direct. The
   // pose model already smooths its landmarks, so filtering X/Y again adds lag.
   if(this.previous&&now-this.lastAt<180)for(const [i,p] of Object.entries(joints)){
    const old=this.previous[i];if(!old)continue;
@@ -137,8 +147,10 @@ export class PosePredictor{
   if(old&&dt>=.006&&dt<=.12&&Number.isFinite(pose.receivedAt)){
    const limit=(value,max)=>clamp(value,-max,max);
    const stable=(velocity,prior)=>prior!==undefined&&velocity*prior<0?0:velocity;
-   const root=stable(limit((pose.x-old.x)/dt,5),previous?.x);
-   this.velocity={x:Math.abs(pose.x-old.x)<.008?0:root,joints:{}};
+   // A small reversal is often noise. A committed cut back across the
+   // course should receive the same lead as the first step.
+   const dx=pose.x-old.x,root=limit(dx/dt,5);
+   this.velocity={x:Math.abs(dx)<.014?0:Math.abs(dx)>.1?root:stable(root,previous?.x),joints:{}};
    for(const [key,p] of Object.entries(pose.joints)){
     const before=old.joints[key];if(!before)continue;
     const speed={};for(const axis of ['x','y','z']){

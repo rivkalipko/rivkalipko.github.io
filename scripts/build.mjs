@@ -39,7 +39,7 @@ if (missingEditorialReviews.length || orphanedEditorialReviews.length) {
 const CATEGORY_LABELS = new Map([[1, "Other"]]);
 const GA_MEASUREMENT_ID = "G-PVX09PD3ZZ";
 const GA_HEAD = `
-  <script async src="https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}"></script>
+  <script async fetchpriority="low" src="https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}"></script>
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config","${GA_MEASUREMENT_ID}");</script>`;
 const MATH_HEAD = `
   <link rel="stylesheet" href="/assets/katex/katex.min.css">
@@ -336,14 +336,17 @@ function outputDimensions(width, height) {
   return { width: Math.round(width * scale), height: Math.round(height * scale) };
 }
 
-function convertWebp(cwebp, input, dest, resize) {
-  const args = ["-quiet", "-mt", "-q", "90", "-m", "4"];
+function convertWebp(cwebp, input, dest, resize, quality = 90) {
+  const args = ["-quiet", "-mt", "-q", String(quality), "-m", "4"];
   if (resize) args.push("-resize", String(resize.width), String(resize.height));
   execFileSync(cwebp, [...args, input, "-o", dest], { stdio: "ignore" });
   return fs.existsSync(dest) ? fs.statSync(dest).size : Number.POSITIVE_INFINITY;
 }
 
+const HOME_PORTRAIT = "/assets/media/2025/06/20250306_-Lipkovitz_Rivka_CasualPortraits_0005_KR.jpg";
+
 function optimizeCopiedMedia() {
+  const covers = new Set(allPosts.map(featuredImage).filter(Boolean));
   const mediaRoot = path.join(OUTPUT, "assets", "media");
   const cwebp = resolveCwebp();
   const files = walkFiles(mediaRoot).filter((file) => /\.(jpe?g|png|webp)$/i.test(file));
@@ -382,6 +385,16 @@ function optimizeCopiedMedia() {
             } else if (fs.existsSync(destSmall)) {
               fs.unlinkSync(destSmall);
             }
+          }
+          // The portrait and card covers are much narrower than article figures.
+          if (size.width > 800 && (publicPath === HOME_PORTRAIT || covers.has(publicPath))) {
+            const width = publicPath === HOME_PORTRAIT ? 560 : 420;
+            const dest = `${file}.w${width}.webp`;
+            const bytes = convertWebp(cwebp, file, dest, {
+              width, height: Math.round(size.height * width / size.width)
+            }, 80);
+            if (bytes < fullBytes) candidates.unshift(`${publicPath}.w${width}.webp ${width}w`);
+            else fs.unlinkSync(dest);
           }
           srcset = candidates.join(", ");
           fs.unlinkSync(file);
@@ -722,10 +735,10 @@ function layout({ route, title, description, body, image = "", type = "website",
   <meta name="description" content="${escapeHtml(description)}">
   <meta name="theme-color" content="#faf9f5">
   <link rel="canonical" href="${pageUrl}">
+  ${preload}
   <link rel="icon" href="/assets/icon.png">
   <link rel="preload" href="/assets/fonts/albert-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/assets/fonts/newsreader-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
-  ${preload}
+  <link rel="preload" href="/assets/fonts/newsreader-headings.woff2" as="font" type="font/woff2" crossorigin>
   <style>${STYLES_CSS}</style>
   <link rel="alternate" type="application/rss+xml" title="Rivka Lipkovitz" href="/feed.xml">
   <meta property="og:type" content="${type}">
@@ -933,7 +946,7 @@ function homeBody(about) {
 function buildHome() {
   const about = pages.find((page) => page.slug === "about");
   const description = "MIT sophomore studying mathematics, computer science, and economics, interested in causal inference and currently researching applications of machine learning to econometrics.";
-  const sizes = "(max-width: 500px) 82vw, (max-width: 760px) 410px, (max-width: 1200px) 42vw, 490px";
+  const sizes = "(max-width: 500px) 72vw, (max-width: 760px) 347px, (max-width: 1200px) 34vw, 450px";
   const body = markFirstImagePriority(homeBody(about), sizes);
   const extraHead = `<script type="application/ld+json">${jsonLd({
     "@context": "https://schema.org",

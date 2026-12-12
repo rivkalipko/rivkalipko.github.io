@@ -1151,7 +1151,7 @@ html.no-js .blog-page .load-more { display: none; }
 
 /* Charts and tables carry the argument, so they sit wider than the text column. */
 @media (min-width: 960px) {
-  .prose > figure,
+  .prose > figure:where(:not(.call-chart)),
   .prose > .wp-block-image,
   .prose > .wp-block-table,
   .prose > .wp-block-gallery,

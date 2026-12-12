@@ -207,31 +207,25 @@
   }
 
   for (const chart of document.querySelectorAll(".call-chart")) {
-    const subsets = JSON.parse(chart.dataset.subsets);
-    const [filter, units] = chart.querySelectorAll(".call-options");
-    const active = group => [...group.children].findIndex(button => button.getAttribute("aria-pressed") === "true");
-    const rows = chart.querySelectorAll(".call-row");
-    chart.querySelector(".call-controls").hidden = false;
-    chart.addEventListener("click", event => {
-      const selected = event.target.closest(".call-options button");
+    const units = chart.querySelector(".call-options");
+    const rows = [...chart.querySelectorAll(".call-row")];
+    const max = Math.max(...rows.map(row => Number(row.dataset.clips)));
+    units.hidden = false;
+    units.addEventListener("click", event => {
+      const selected = event.target.closest("button");
       if (!selected) return;
-      for (const button of selected.parentElement.children) {
+      for (const button of units.children) {
         button.setAttribute("aria-pressed", String(button === selected));
       }
-      const data = subsets[active(filter)];
-      const counts = active(units) === 1;
-      const max = Math.max(...data.map(row => row[0]));
-      rows.forEach((row, index) => {
-        const [n, full, side] = data[index];
-        row.querySelector(".call-label span").textContent = n + " clips";
-        row.querySelectorAll(".call-bar").forEach((bar, j) => {
-          const v = j ? side : full;
-          const percent = (100 * v / n).toFixed(1) + "%";
+      const counts = selected.dataset.unit === "count";
+      for (const row of rows) {
+        const n = Number(row.dataset.clips);
+        for (const bar of row.querySelectorAll(".call-bar")) {
+          const v = Number(bar.dataset.value);
           bar.querySelector("i").style.width = (100 * v / (counts ? max : n)) + "%";
-          bar.querySelector("b").textContent = counts ? String(v) : percent;
-          bar.setAttribute("aria-label", (j ? "Correct side" : "Full call correct") + ": " + v + " of " + n + " (" + percent + ")");
-        });
-      });
+          bar.querySelector("b").textContent = counts ? String(v) : (100 * v / n).toFixed(1) + "%";
+        }
+      }
     });
   }
 

@@ -924,9 +924,9 @@ html.no-js .blog-page .load-more { display: none; }
   container-type: inline-size;
 }
 [data-theme="dark"] .prose .call-chart { --side: #64d6bd; }
-.prose .call-chart :is(h2, h3) { margin: 0 0 18px; font-size: clamp(23px, 3vw, 30px); }
-.call-controls:not([hidden]), .call-key, .call-options { display: flex; align-items: center; }
-.call-controls { flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+.prose .call-chart h2 { margin: 0; font-size: clamp(23px, 3vw, 30px); }
+.call-heading, .call-key, .call-options:not([hidden]) { display: flex; align-items: center; }
+.call-heading { flex-wrap: wrap; justify-content: space-between; gap: 10px; }
 .call-options {
   border-radius: 10px;
   background: var(--surface-strong);

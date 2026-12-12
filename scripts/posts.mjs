@@ -10,33 +10,23 @@ function total(...rows) {
   return rows.reduce((a, b) => a.map((value, i) => value + b[i]));
 }
 
-function chart(groupBy) {
-  const byLights = groupBy === "lights";
-  const title = byLights ? "How often did <span style='white-space:nowrap'>GPT-6.3</span> get it right?" : "What about the harder calls?";
-  const lights = ["One light", "Two lights"];
-  const levels = calls.map(row => row.difficulty);
-  const labels = byLights ? ["Overall", ...lights] : levels;
-  const filters = byLights ? ["All", ...levels] : ["All", ...lights];
-  const subsets = byLights
-    ? [calls, ...calls.map(row => [row])].map(rows => {
-        const one = total(...rows.map(row => row.one));
-        const two = total(...rows.map(row => row.two));
-        return [total(one, two), one, two];
-      })
-    : [calls.map(row => total(row.one, row.two)), calls.map(row => row.one), calls.map(row => row.two)];
-  const buttons = (name, options) => `<div class="call-options" role="group" aria-label="${name}">${options.map((text, i) =>
-    `<button type="button" aria-pressed="${i === 0}">${text}</button>`).join("")}</div>`;
-  return `<figure class="call-chart" aria-labelledby="calls-${groupBy}" data-subsets="${JSON.stringify(subsets)}">
-    <h3 id="calls-${groupBy}">${title}</h3>
-    <div class="call-controls" hidden>
-      ${buttons(byLights ? "Filter by difficulty" : "Filter by number of lights", filters)}
-      ${buttons("Show results as", ["Percent", "Count"])}
+const one = total(...calls.map(row => row.one));
+const two = total(...calls.map(row => row.two));
+
+function chart(groupBy, title, rows) {
+  return `<figure class="call-chart" aria-labelledby="calls-${groupBy}">
+    <div class="call-heading">
+      <h2 id="calls-${groupBy}">${title}</h2>
+      <div class="call-options" role="group" aria-label="Show results as" hidden>
+        <button type="button" aria-pressed="true" data-unit="percent">Percent</button>
+        <button type="button" aria-pressed="false" data-unit="count">Count</button>
+      </div>
     </div>
     <div class="call-key" aria-hidden="true"><span>Full call correct</span><span>Correct side</span></div>
-    <div aria-live="polite" aria-atomic="true">${subsets[0].map(([n, full, side], i) => `
-      <div class="call-row">
-        <div class="call-label"><strong>${labels[i]}</strong><span>${n} clips</span></div>
-        ${[full, side].map((v, j) => `<div class="call-bar" role="img" aria-label="${j ? "Correct side" : "Full call correct"}: ${v} of ${n}">
+    <div aria-live="polite" aria-atomic="true">${rows.map(([label, [n, full, side]]) => `
+      <div class="call-row" data-clips="${n}">
+        <div class="call-label"><strong>${label}</strong><span>${n} clips</span></div>
+        ${[full, side].map((v, j) => `<div class="call-bar" data-value="${v}" role="img" aria-label="${j ? "Correct side" : "Full call correct"}: ${v} of ${n} (${(100*v/n).toFixed(1)}%)">
           <div><i style="width:${100*v/n}%"></i></div><b>${(100*v/n).toFixed(1)}%</b>
         </div>`).join("")}
       </div>`).join("")}</div>
@@ -59,11 +49,17 @@ export const posts = [{
 
 <p>I had it use my browser to take the <a href="https://refereetest.quarte-riposte.com/">Quarte Riposte referee test</a> by <a href="https://www.reddit.com/user/venuswasaflytrap/">u/venuswasaflytrap</a> 20 times, for a total of 120 calls. Some videos appeared more than once in the sample, so I kept only the first attempt at each video and ended up with 109 calls. Overall, it did a lot better than I expected!</p>
 
-${chart("lights")}
+${chart("overall", "How often did GPT‑6.3 get it right?", [["Overall", total(one, two)]])}
 
-<p>It got 83/109 calls right, for an overall accuracy of 76.1%. And if we only consider whether it gave the point to the correct side, even if it made the wrong call, it had 91.7% accuracy. You might think that it only did well because a lot of the calls were one-light calls and therefore pretty easy. But it actually still did better than chance even when I restricted the sample to touches where both fencers got a light on. It gave the point to the correct side 21 out of 29 times (72.4%).</p>
+<p>It got 83/109 calls right, for an overall accuracy of 76.1%. And if we only consider whether it gave the point to the correct side, even if it made the wrong call, it got 100/109 right (91.7%).</p>
 
-${chart("difficulty")}
+<p>You might think that it only did well because a lot of the calls were one-light calls and therefore pretty easy.</p>
+
+${chart("lights", "One light vs. two lights", [["One light", one], ["Two lights", two]])}
+
+<p>But it actually still did better than chance even when I restricted the sample to touches where both fencers got a light on. It gave the point to the correct side 21 out of 29 times (72.4%).</p>
+
+${chart("difficulty", "What about the harder calls?", calls.map(row => [row.difficulty, total(row.one, row.two)]))}
 
 <p>It unsurprisingly did very well on the easy calls, getting 94.4% of the full calls correct and the correct side 97.2% of the time. It also did pretty well at getting the correct side on the medium calls (18 out of 19). But on the hard calls, it did substantially worse, getting the full call wrong 16 out of 18 times. It got the correct side 66.7% of the time, which, with only 18 calls, isn’t statistically distinguishable from chance (50%).</p>
 

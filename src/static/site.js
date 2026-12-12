@@ -7,25 +7,30 @@
   const results = document.querySelector("#search-results");
   let index = null;
 
-  function syncThemeLabel() {
-    if (themeButton) themeButton.setAttribute("aria-label", root.dataset.theme === "dark" ? "Use light theme" : "Use dark theme");
+  function syncTheme() {
+    const dark = root.dataset.theme === "dark";
+    themeButton?.setAttribute("aria-label", dark ? "Use light theme" : "Use dark theme");
+    document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue("--bg").trim();
   }
 
-  const siteHeader = document.querySelector(".site-header");
-  if (siteHeader) {
-    const syncScrollState = () => {
-      siteHeader.dataset.scrolled = window.scrollY > 8 ? "true" : "false";
-    };
-    syncScrollState();
-    addEventListener("scroll", syncScrollState, { passive: true });
+  if (document.querySelector("#games")) {
+    const homeLink = document.querySelector('.main-nav a[href="/"]');
+    const gamesLink = document.querySelector('.main-nav a[href="/#games"]');
+    function syncSection() {
+      const atGames = location.hash === "#games";
+      (atGames ? homeLink : gamesLink).removeAttribute("aria-current");
+      (atGames ? gamesLink : homeLink).setAttribute("aria-current", atGames ? "location" : "page");
+    }
+    syncSection();
+    addEventListener("hashchange", syncSection);
   }
 
   themeButton?.addEventListener("click", () => {
     root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
     try { localStorage.setItem("theme", root.dataset.theme); } catch { /* private mode */ }
-    syncThemeLabel();
+    syncTheme();
   });
-  syncThemeLabel();
+  syncTheme();
 
   async function loadIndex() {
     if (!index) index = await fetch("/search.json").then((response) => response.json());
@@ -44,7 +49,14 @@
       results.innerHTML = '<p class="search-hint">Search all articles by title, topic, or text.</p>';
       return;
     }
-    const records = await loadIndex();
+    let records;
+    try {
+      records = await loadIndex();
+    } catch {
+      results.innerHTML = '<p class="search-hint">Couldn’t load the articles. Please try again.</p>';
+      return;
+    }
+    if (input.value.trim().toLowerCase() !== normalized) return;
     const terms = normalized.split(/\s+/);
     const matches = records.filter((record) => {
       const haystack = `${record.title} ${record.categories.join(" ")} ${record.excerpt} ${record.text}`.toLowerCase();
@@ -57,12 +69,18 @@
       </a>`).join("") : '<p class="search-hint">No articles matched that search.</p>';
   }
 
-  openButton?.addEventListener("click", async () => {
+  openButton?.addEventListener("click", () => {
     dialog.showModal();
     input.focus();
-    await loadIndex();
+    runSearch(input.value);
   });
   input?.addEventListener("input", () => runSearch(input.value));
+  input?.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !event.isComposing) {
+      event.preventDefault();
+      dialog.close();
+    }
+  });
   dialog?.addEventListener("click", (event) => {
     if (event.target === dialog) dialog.close();
   });
@@ -117,7 +135,7 @@
       const headerOffset = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--header-height"), 10) || 64;
       const listTop = list.getBoundingClientRect().top + window.scrollY;
       const target = listTop - filterBar.offsetHeight - headerOffset;
-      if (window.scrollY > target) window.scrollTo({ top: target, behavior: "smooth" });
+      if (window.scrollY > target) window.scrollTo({ top: target, behavior: "auto" });
     }
 
     buttons.forEach((button) => button.addEventListener("click", () => {

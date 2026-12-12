@@ -1,0 +1,75 @@
+<svg class="charles" aria-hidden="true" viewBox="0 0 900 130" xmlns="http://www.w3.org/2000/svg" stroke="currentColor" stroke-width="1.25" fill="none" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <path id="tree" d="M0 0v-14m-1 7-4-4m6 2 5-5M2-4c9 1 12-7 8-10 2-6-3-10-5-10-3-5-10-3-11 1-6 0-8 7-6 10-4 7 4 11 10 9" fill="var(--bg)"/>
+    <g id="grove">
+      <use href="#tree" transform="translate(0 0) scale(.74 .87)"/>
+      <use href="#tree" transform="translate(23 0) scale(1.16 1.23)"/>
+      <use href="#tree" transform="translate(42 0) scale(.95 .89)"/>
+      <use href="#tree" transform="translate(56 0) scale(.65 .68)"/>
+      <use href="#tree" transform="translate(9 0) scale(.74 .6)"/>
+    </g>
+    <g id="hall" fill="var(--bg)">
+      <path d="M0 0v-33h116V0M-3-33h122v-4H-3zm3 4h116"/>
+      <path d="M6-22h104M6-12h104" stroke-dasharray="3 7" stroke-linecap="butt" stroke-width="5" opacity=".55"/>
+      <path d="M24-22h69m-69 10h69" stroke-dasharray="1 9" stroke-width="5"/>
+    </g>
+    <g id="sail" fill="var(--bg)">
+      <path d="M-20-6h39l-6 5H-13zM0-10v-40L-17-10z"/>
+      <path d="M4-44q10 16 12 34H4z" fill="var(--sail)"/>
+      <path d="M-13 4h18m-9 4H9" stroke-width="1" fill="none"/>
+    </g>
+    <linearGradient id="haze">
+      <stop stop-color="white" stop-opacity="0"/>
+      <stop offset=".12" stop-color="white"/>
+      <stop offset=".87" stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="banks"><path fill="url(#haze)" stroke="none" d="M0 0h900v130H0z"/></mask>
+  </defs>
+  <g mask="url(#banks)">
+    <circle class="day" cx="321" cy="48" r="23" fill="#edb36a" stroke="none" opacity=".72"/>
+    <path class="night" d="M325 24a23 23 0 1 0 18 34 22 22 0 0 1-18-34" stroke="none" fill="#eed09e"/>
+    <g opacity=".52">
+      <path d="M19 81V61h30V48h27v9h23V41h47v20h25V49h17V30h38v29h28V46h11v14h39v24M195 30v-5h24v5m-24 7h23m-23 5h23m-23 5h23M109 42v-5h15v5"/>
+      <path d="M636 82V53h19V35h44v19h23V44h23V26h30v38h14V44h22v10h30v-8h19v14h42M756 25V9m4 16V14m-8 21h16m-16 6h16m-16 6h16M672 35v-5h21v5"/>
+      <path d="M84 32h31m-5-5h41m-6-5h15m91 20h32m40-3h39m-12-5h22m162-12h32m-8-4h53m-19 9h26m160-8h41"/>
+    </g>
+    <path d="M222 20q6-2 11 4 3-7 10-7m-1-6q5 0 7 4 2-5 7-5M610 42q6-3 11 3 1-6 8-6m6-8q5 0 8 4 2-5 6-5"/>
+    <g opacity=".84">
+      <use href="#hall" transform="translate(246 85) scale(.87 .72)"/>
+      <use href="#hall" transform="translate(601 85) scale(.96 .71)"/>
+      <use href="#hall" x="332" y="85"/>
+      <use href="#hall" x="485" y="85"/>
+    </g>
+    <!-- The Great Dome and the columns facing Killian Court. -->
+    <g transform="translate(468 85)" fill="var(--bg)">
+      <path d="M-5-71v-4H5v4M-34-48c1-30 67-31 68 0z"/>
+      <path d="M-27-48c2-26 52-27 54 0m-42 0c1-29 29-30 30 0M0-71v23" stroke-width=".8" fill="none" opacity=".73"/>
+      <path d="M-37-45v-3h74v3zm3 0h68v10h-68zM-46-35h92v5h-92zm4 5h84v3h-84zM-44-3h88v3h-88z"/>
+      <path d="M-31-40h63m-70 25h76" stroke-width="4" stroke-dasharray="2 6" stroke-linecap="butt" opacity=".66"/>
+      <path d="M-39-26v22m10-22v22m10-22v22m10-22v22M0-26v22m9-22v22m10-22v22m10-22v22m10-22v22" stroke-width="3" stroke-linecap="butt"/>
+      <path d="M-42-6h84m-79-19h74" stroke-width=".7"/>
+    </g>
+    <g transform="translate(0 85)">
+      <use href="#grove" x="8"/>
+      <use href="#grove" x="82" transform="scale(.9 1.06)"/>
+      <use href="#grove" x="146"/>
+      <use href="#grove" x="213" transform="translate(5 0)"/>
+      <use href="#grove" transform="translate(288 0) scale(.8 .79)"/>
+      <use href="#tree" transform="translate(385 0) scale(1.35 1.4)"/>
+      <use href="#tree" x="405"/>
+      <use href="#grove" transform="translate(526 0) scale(1 .94)"/>
+      <use href="#grove" transform="translate(627 0) scale(.98 1.1)"/>
+      <use href="#grove" x="692"/>
+      <use href="#grove" transform="translate(761 0) scale(1.1 1.29)"/>
+      <use href="#grove" x="836"/>
+    </g>
+    <path d="M0 85h900M30 89h190m35 0h187m10 0h165m24 0h196"/>
+    <g stroke-width="1" opacity=".68">
+      <path d="M12 96h67m53 1h82m31-2h44m-23 5h48m36-3h140m-99 5h50m-14 5h65m-42 5h20m15-10h43m-8-5h37m57 2h61m8-4h91m6 1h90m-814 8h55m18 5h62m-89 4h46m79-8h44m-66 4h23m27 3h45m-62 6h40m25-2h20m32-10h31m-17 7h21m108 3h27m42-9h40m-67-4h33m-35 10h30m41 3h48m-20 5h19m4-12h47m56-3h46m-28 6h15m-108-11h32m-73 2h17"/>
+    </g>
+    <use href="#sail" transform="translate(179 104) scale(.77)"/>
+    <use href="#sail" transform="translate(571 104) scale(-.55 .55)"/>
+    <use href="#sail" transform="translate(695 116) scale(1.32)"/>
+  </g>
+</svg>

@@ -129,6 +129,8 @@ function fileToPublicPath(absFile) {
 function rememberImage(publicPath, record) {
   imageMeta.set(publicPath, record);
   if (record.href !== publicPath) imageMeta.set(record.href, record);
+  // Preloads may start from the small fallback src of a responsive image.
+  if (record.srcset) imageMeta.set(smallestSrc(record), record);
 }
 
 function fingerprintMediaUrl(publicPath, mediaRoot) {
@@ -622,8 +624,8 @@ function categoryLabel(category) {
   return CATEGORY_LABELS.get(category.id) || category.name;
 }
 
-function formatDate(post) {
-  return new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })
+function formatDate(post, month = "long") {
+  return new Intl.DateTimeFormat("en-US", { month, day: "numeric", year: "numeric", timeZone: "UTC" })
     .format(new Date(post.date_gmt || post.date));
 }
 
@@ -655,21 +657,34 @@ function jsonLd(value) {
   return JSON.stringify(value).replace(/</g, "\\u003c");
 }
 
-const SEARCH_ICON = '<svg viewBox="0 0 1792 1792" aria-hidden="true" focusable="false"><path d="M1216 832q0-185-131.5-316.5t-316.5-131.5-316.5 131.5-131.5 316.5 131.5 316.5 316.5 131.5 316.5-131.5 131.5-316.5zm512 832q0 52-38 90t-90 38q-54 0-90-38l-343-342q-179 124-399 124-143 0-273.5-55.5t-225-150-150-225-55.5-273.5 55.5-273.5 150-225 225-150 273.5-55.5 273.5 55.5 225 150 150 225 55.5 273.5q0 220-124 399l343 343q37 37 37 90z"/></svg>';
-const PALETTE_ICON = '<svg viewBox="0 0 512 512" aria-hidden="true" focusable="false"><path d="M256,0C114.516,0,0,114.497,0,256c0,141.484,114.497,256,256,256c141.484,0,256-114.497,256-256 C512,114.516,397.503,0,256,0z M276,471.079V40.921C385.28,50.889,472,142.704,472,256C472,369.28,385.294,461.11,276,471.079z"/></svg>';
-const CLOSE_ICON = '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M14.95 6.46L11.41 10l3.54 3.54l-1.41 1.41L10 11.42l-3.53 3.53l-1.42-1.42L8.58 10L5.05 6.47l1.42-1.42L10 8.58l3.54-3.53z"/></svg>';
+function icon(paths, className = "") {
+  return `<svg class="${className}" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+}
 
-function header() {
+const SEARCH_ICON = icon('<circle cx="10.5" cy="10.5" r="7.4"/><path d="m16 16 5 5"/>');
+const CLOSE_ICON = icon('<path d="M5 5l14 14M5 19 19 5"/>');
+const MOON = icon('<path d="M20.7 14A9 9 0 0 1 10 3.3 9 9 0 1 0 20.7 14Z"/>', "moon");
+const SUN = icon('<circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/>', "sun");
+const NEXT = icon('<path d="M3 12h17m-7-7 7 7-7 7"/>', "next");
+const EXTERNAL = icon('<path d="M5 19 19 5M6 5h13v13"/>');
+
+const CHARLES = fs.readFileSync(path.join(ROOT, "src", "charles.svg"), "utf8");
+
+function header(route) {
   return `
     <a class="skip-link" href="#content">Skip to content</a>
     <header class="site-header">
       <div class="header-inner">
         <a class="brand" href="/" rel="home">Rivka Lipkovitz</a>
         <nav class="main-nav" aria-label="Primary navigation">
-          <a href="/blog/">Blog</a>
-          <button class="icon-button" id="search-open" type="button" aria-label="Search">${SEARCH_ICON}</button>
-          <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch color theme">${PALETTE_ICON}</button>
+          <a href="/"${route === "/" ? ' aria-current="page"' : ""}>Home</a>
+          <a href="/blog/"${route === "/blog/" ? ' aria-current="page"' : ""}>Blog</a>
+          <a href="/#games">Games</a>
         </nav>
+        <div class="tools">
+          <button class="icon-button" id="search-open" type="button" aria-label="Search" aria-haspopup="dialog">${SEARCH_ICON}</button>
+          <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch color theme">${MOON}${SUN}</button>
+        </div>
       </div>
     </header>`;
 }
@@ -679,6 +694,7 @@ function footer() {
     <footer class="site-footer">
       <div class="footer-inner">
         <p>© ${new Date().getUTCFullYear()} Rivka Lipkovitz</p>
+        <a class="text-link" href="#top">Back to top ${NEXT}</a>
       </div>
     </footer>
     <dialog class="search-dialog" id="search-dialog" aria-labelledby="search-heading">
@@ -705,11 +721,11 @@ function layout({ route, title, description, body, image = "", type = "website",
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(pageTitle)}</title>
   <meta name="description" content="${escapeHtml(description)}">
-  <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#fcfaf6">
   <link rel="canonical" href="${pageUrl}">
-  <link rel="icon" href="/assets/icon.png" sizes="any">
+  <link rel="icon" href="/assets/icon.png">
   <link rel="preload" href="/assets/fonts/albert-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/newsreader-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
   ${preload}
   <style>${STYLES_CSS}</style>
   <link rel="alternate" type="application/rss+xml" title="Rivka Lipkovitz" href="/feed.xml">
@@ -723,12 +739,12 @@ function layout({ route, title, description, body, image = "", type = "website",
   <meta name="twitter:title" content="${escapeHtml(pageTitle)}">
   <meta name="twitter:description" content="${escapeHtml(description)}">
   <meta name="twitter:image" content="${socialImage}">${articleMeta}
-  <script>document.documentElement.classList.replace("no-js","js");try{document.documentElement.dataset.theme=localStorage.getItem("theme")||"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script>
+  <script>document.documentElement.classList.replace("no-js","js");try{document.documentElement.dataset.theme=localStorage.getItem("theme")||"light"}catch(e){}</script>
   ${GA_HEAD}
   ${extraHead}
 </head>
-<body class="${escapeHtml(bodyClass)}">
-  ${header()}
+<body id="top" class="${escapeHtml(bodyClass)}">
+  ${header(route)}
   <main id="content">${body}</main>
   ${footer()}
   <script src="${SCRIPT_HREF}" defer></script>
@@ -740,25 +756,35 @@ function categoryLinks(post) {
   return recordCategories(post).map((category) => `<a href="/blog/?category=${encodeURIComponent(category.slug)}">${escapeHtml(categoryLabel(category))}</a>`).join(", ");
 }
 
-function postCard(post, { priority = false, hidden = false } = {}) {
+function archiveExcerpt(post) {
+  // Keep short greetings with the following sentence and let the author's punctuation end the preview.
+  const opening = descriptionOf(post, 32);
+  return opening.match(/^.{50,}?[.!?][”"]?(?=\s|$)/u)?.[0] || opening;
+}
+
+function postThumbnail(post, priority = false) {
   const image = featuredImage(post);
+  if (!image) return "";
   const record = mediaRecord(image);
   const src = smallestSrc(record, image);
-  const categorySlugs = recordCategories(post).map((category) => category.slug).join(" ");
   const loading = priority
     ? 'loading="eager" fetchpriority="high" decoding="async"'
     : 'loading="lazy" decoding="async"';
   const dims = record?.width && record?.height ? ` width="${record.width}" height="${record.height}"` : "";
-  const sizes = ' sizes="(max-width: 820px) calc(100vw - 30px), 820px"';
-  const srcset = record?.srcset ? ` srcset="${escapeHtml(record.srcset)}"` : "";
+  const srcset = record?.srcset ? ` srcset="${escapeHtml(record.srcset)}" sizes="(max-width: 650px) 28vw, 200px"` : "";
+  return `<img src="${escapeHtml(src)}" alt="" ${loading}${dims}${srcset}>`;
+}
+
+function postCard(post, { priority = false, hidden = false } = {}) {
+  const thumbnail = postThumbnail(post, priority);
+  const categorySlugs = recordCategories(post).map((category) => category.slug).join(" ");
   return `<article class="post-card"${hidden ? " hidden" : ""} data-categories="${escapeHtml(categorySlugs)}">
-    ${image ? `<a class="post-card-image" href="/${post.slug}/" tabindex="-1" aria-hidden="true"><img src="${escapeHtml(src)}" alt="" ${loading}${dims}${srcset}${sizes}></a>` : ""}
     <div class="post-card-body">
+      <p class="post-meta">${postMeta(post, "short")}</p>
       <h2><a href="/${post.slug}/">${escapeHtml(titleOf(post))}</a></h2>
-      <p class="post-meta">${postMeta(post)}</p>
-      <p>${escapeHtml(descriptionOf(post, 45))}</p>
-      <a class="read-more" href="/${post.slug}/">Read more <span class="screen-reader-text">about ${escapeHtml(titleOf(post))}</span> <span aria-hidden="true">→</span></a>
+      <p class="excerpt">${escapeHtml(archiveExcerpt(post))}</p>
     </div>
+    ${thumbnail ? `<a class="post-card-image" href="/${post.slug}/" tabindex="-1" aria-hidden="true">${thumbnail}</a>` : ""}
   </article>`;
 }
 
@@ -771,6 +797,7 @@ function archiveBody(title, posts) {
 
 function subscribeBlock() {
   return `<section class="subscribe" id="subscribe" aria-label="Subscribe">
+    <h2>Get new posts by email</h2>
     ${SUBSCRIBE_ENDPOINT ? `<form class="subscribe-form" action="${escapeHtml(SUBSCRIBE_ENDPOINT)}" method="post" data-subscribe-form>
       <label class="screen-reader-text" for="subscribe-email">Email address</label>
       <input id="subscribe-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
@@ -783,14 +810,14 @@ function subscribeBlock() {
 
 function categoryFilters() {
   const ORDER = ["fencing", "causal-inference", "regeneron-sts", "uncategorized"];
-  const chip = (slug, label, count, pressed) =>
+  const filter = (slug, label, count, pressed) =>
     `<button type="button" data-category-filter="${escapeHtml(slug)}" aria-pressed="${pressed}">${escapeHtml(label)} <span>${count}</span></button>`;
   const used = categories
     .filter((category) => allPosts.some((post) => (post.categories || []).includes(category.id)))
     .sort((a, b) => ORDER.indexOf(a.slug) - ORDER.indexOf(b.slug));
   return [
-    chip("all", "All", allPosts.length, "true"),
-    ...used.map((category) => chip(
+    filter("all", "All", allPosts.length, "true"),
+    ...used.map((category) => filter(
       category.slug,
       categoryLabel(category),
       allPosts.filter((post) => (post.categories || []).includes(category.id)).length,
@@ -801,7 +828,10 @@ function categoryFilters() {
 
 function blogBody() {
   return `<section class="archive-shell">
-    <h1 class="screen-reader-text">Blog</h1>
+    <header class="archive-header">
+      <h1>Blog</h1>
+      <a class="text-link" href="/feed.xml">RSS ${icon('<circle cx="5" cy="19" r="1.4" fill="currentColor"/><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/>')}</a>
+    </header>
     <div class="category-filters" role="group" aria-label="Filter by category">${categoryFilters()}</div>
     <div class="post-list" data-infinite-list>${allPosts.map((post, index) => postCard(post, { priority: index === 0, hidden: index >= 8 })).join("\n")}</div>
     <div class="infinite-loader">
@@ -828,11 +858,11 @@ function readNext(currentPost) {
   </aside>`;
 }
 
-function postMeta(post) {
-  const parts = [`<time datetime="${isoDate(post)}">${formatDate(post)}</time>`];
+function postMeta(post, month = "long") {
+  const parts = [`<time datetime="${isoDate(post)}">${formatDate(post, month)}</time>`];
   const inCategories = categoryLinks(post);
   if (inCategories) parts.push(inCategories);
-  return parts.join('<span aria-hidden="true"> / </span>');
+  return parts.join('<span aria-hidden="true"> · </span>');
 }
 
 function postBody(post) {
@@ -840,7 +870,7 @@ function postBody(post) {
     <article class="post-article">
       <header class="post-header">
         <h1>${escapeHtml(titleOf(post))}</h1>
-        <p class="post-meta">${postMeta(post)}</p>
+        <p class="post-meta"><a href="/" rel="author">Rivka Lipkovitz</a><span aria-hidden="true"> · </span>${postMeta(post)}</p>
       </header>
       <div class="prose">${markFirstImagePriority(cleanContent(editedPostContent(post)))}</div>
       <div class="post-end">
@@ -852,13 +882,75 @@ function postBody(post) {
   </div>`;
 }
 
+function homeBody(about) {
+  // Retain the edited bio, social profiles and photo from the original about page.
+  const html = cleanContent(editedPageContent(about));
+  const portrait = html.match(/<img\b[^>]*>/)?.[0];
+  const socials = html.match(/<ul class="wp-block-social-links[\s\S]*?<\/ul>/)?.[0];
+  const paragraphs = [...html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)].map(match => match[1]);
+  const credit = stripHtml(paragraphs.pop());
+  const [, intro, research] = paragraphs.shift()?.match(/^(.+?\.) (.+)$/) || [];
+  if (!portrait || !socials || !research || !credit.includes("Photo Credit") || !paragraphs.length) {
+    throw new Error("Check the home page layout against the edited about page.");
+  }
+  const recent = allPosts.slice(0, 4).map(post => `
+    <li>
+      <a href="/${post.slug}/">
+        ${postThumbnail(post)}
+        <span class="recent-copy">
+          <span class="post-meta"><time datetime="${isoDate(post)}">${formatDate(post, "short")}</time> · <span>${recordCategories(post).map(c => escapeHtml(categoryLabel(c))).join(", ")}</span></span>
+          <span class="recent-title">${escapeHtml(titleOf(post))}</span>
+        </span>
+        ${NEXT}
+      </a>
+    </li>`).join("");
+
+  return `<div class="home-shell">
+    <section class="intro" aria-labelledby="greeting">
+      <h1 id="greeting">Hi, I’m <em>Rivka.</em></h1>
+      <div class="portrait">${portrait}</div>
+      <div class="hello">
+        <p>${intro}</p>
+        <p>${research}</p>
+      </div>
+      <div class="intro-actions">
+        <details class="bio">
+          <summary><span class="show-more">More about me</span><span class="show-less">Show less</span>${icon('<path d="m6 9 6 6 6-6"/>')}</summary>
+          <div class="bio-copy">${paragraphs.map(copy => `<p>${copy}</p>`).join("")}</div>
+        </details>
+        ${socials}
+      </div>
+    </section>
+    <div class="river">${CHARLES}</div>
+    <section class="latest" aria-labelledby="latest-title">
+      <div class="section-heading">
+        <h2 id="latest-title">Recent writing</h2>
+        <a class="text-link" href="/blog/">All posts ${NEXT}</a>
+      </div>
+      <ul class="recent-list">${recent}</ul>
+    </section>
+    <section id="games" aria-labelledby="games-title">
+      <div class="section-heading"><h2 id="games-title">Games</h2></div>
+      <div class="game-list">
+        <a href="/updraft/">
+          <span>Updraft ${EXTERNAL}</span>
+          <small>Deliver mail across floating islands.</small>
+        </a>
+        <a href="https://rivka.me/mitsimulator/">
+          <span>MIT Simulator ${EXTERNAL}</span>
+          <small>Explore MIT’s campus in 3D.</small>
+        </a>
+      </div>
+    </section>
+    <p class="credit">${escapeHtml(credit)}</p>
+  </div>`;
+}
+
 function buildHome() {
   const about = pages.find((page) => page.slug === "about");
   const description = "MIT sophomore studying mathematics, computer science, and economics, interested in causal inference and currently researching applications of machine learning to econometrics.";
-  const body = markFirstImagePriority(
-    `<section class="home-shell">${cleanContent(editedPageContent(about))}</section>`,
-    "(max-width: 781px) 100vw, 50vw"
-  );
+  const sizes = "(max-width: 650px) 204px, 332px";
+  const body = markFirstImagePriority(homeBody(about), sizes);
   const extraHead = `<script type="application/ld+json">${jsonLd({
     "@context": "https://schema.org",
     "@type": "Person",
@@ -874,7 +966,7 @@ function buildHome() {
     body,
     image: featuredImage(about),
     extraHead,
-    preload: preloadImageTag(firstImageSrc(body), "(max-width: 781px) 100vw, 50vw"),
+    preload: preloadImageTag(firstImageSrc(body), sizes),
     bodyClass: "home-page"
   }));
 }
@@ -886,7 +978,7 @@ function buildBlog() {
     title: "Blog",
     description: "Writing by Rivka Lipkovitz on data science, causal inference, learning, and fencing.",
     body: blogBody(),
-    preload: preloadImageTag(featuredImage(allPosts[0]), "(max-width: 820px) calc(100vw - 30px), 820px"),
+    preload: preloadImageTag(featuredImage(allPosts[0]), "(max-width: 650px) 28vw, 200px"),
     bodyClass: "archive-page blog-page"
   }));
 }
